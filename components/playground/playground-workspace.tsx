@@ -39,6 +39,7 @@ import {
   buildParentFeedDataTarget,
   buildPlaygroundFeedRequestKey,
   formatPlaygroundFeedValue,
+  resolveFeedColumnValue,
   resolveProchValueRelation,
   type PlaygroundFeedDataRecord,
   type PlaygroundFeedDataTarget
@@ -867,6 +868,8 @@ export function PlaygroundWorkspace({ actor, accessToken, devRole, onSignOut }: 
     setFeedFilterDrafts,
     feedProchColumns,
     setFeedProchColumns,
+    feedColumnFallbacks,
+    setFeedColumnFallbacks,
     editingFeedId,
     setEditingFeedId
   } = usePlaygroundFeedFormState();
@@ -972,6 +975,7 @@ export function PlaygroundWorkspace({ actor, accessToken, devRole, onSignOut }: 
       setEditingFeedId(null);
       setFeedAnchorFilterColumns([]);
       setFeedProchColumns([]);
+      setFeedColumnFallbacks({});
       setFeedFilterDrafts({});
       closeFeedFilterPopover();
       setActiveFeedFiltersTargetId(null);
@@ -1073,7 +1077,7 @@ export function PlaygroundWorkspace({ actor, accessToken, devRole, onSignOut }: 
       if (!columnKey) return [];
 
       const lookup = feedRelationDisplayLookupByTargetId[target.id] ?? {};
-      return record.rows.map((row) => formatPlaygroundFeedValue(resolveDisplayValueFromLookup(row, columnKey, lookup)));
+      return record.rows.map((row) => formatPlaygroundFeedValue(resolveFeedColumnValue(row, columnKey, lookup, target.columnFallbacks)));
     },
     [feedDataTargets, feedDataByTargetId, feedRelationDisplayLookupByTargetId]
   );
@@ -3174,6 +3178,7 @@ export function PlaygroundWorkspace({ actor, accessToken, devRole, onSignOut }: 
     setEditingFeedId(null);
     setFeedAnchorFilterColumns([]);
     setFeedProchColumns([]);
+    setFeedColumnFallbacks({});
     setFeedFilterDrafts({});
   }
 
@@ -3198,6 +3203,7 @@ export function PlaygroundWorkspace({ actor, accessToken, devRole, onSignOut }: 
     setEditingFeedId(null);
     setFeedAnchorFilterColumns([]);
     setFeedProchColumns([]);
+    setFeedColumnFallbacks({});
     setFeedFilterDrafts({});
   }
 
@@ -3334,6 +3340,7 @@ export function PlaygroundWorkspace({ actor, accessToken, devRole, onSignOut }: 
       setFeedHideColumnHeader(false);
       setFeedAnchorFilterColumns([]);
       setFeedProchColumns([]);
+      setFeedColumnFallbacks({});
       setFeedFilterDrafts({});
       return;
     }
@@ -3351,6 +3358,7 @@ export function PlaygroundWorkspace({ actor, accessToken, devRole, onSignOut }: 
     setFeedHideColumnHeader(false);
     setFeedAnchorFilterColumns([]);
     setFeedProchColumns([]);
+    setFeedColumnFallbacks({});
     setFeedFilterDrafts({});
 
     if (cachedColumns.length > 0) {
@@ -3379,6 +3387,7 @@ export function PlaygroundWorkspace({ actor, accessToken, devRole, onSignOut }: 
     setFeedHideColumnHeader(feed.hideColumnHeader === true);
     setFeedAnchorFilterColumns(normalizeAnchorFilterColumns(query, feed.anchorFilterColumns));
     setFeedProchColumns(feed.prochColumns ?? []);
+    setFeedColumnFallbacks(feed.columnFallbacks ?? {});
     setFeedFilterDrafts(
       Object.fromEntries(
         Object.entries(query.filters).filter(([, expression]) => expression.trim().length > 0)
@@ -3442,6 +3451,7 @@ export function PlaygroundWorkspace({ actor, accessToken, devRole, onSignOut }: 
     setFeedTable(nextTable);
     setFeedAnchorFilterColumns([]);
     setFeedProchColumns([]);
+    setFeedColumnFallbacks({});
     setFeedFilterDrafts({});
 
     const cachedColumns = tableColumnsByKey[nextTable] ?? [];
@@ -3771,7 +3781,12 @@ export function PlaygroundWorkspace({ actor, accessToken, devRole, onSignOut }: 
       prochColumns: sanitizedProchColumns,
       displayColumnOverrides: editingFeedId
         ? undefined
-        : Object.fromEntries(Object.entries(feedDraftDisplayOverrides).filter(([column]) => filteredColumns.includes(column)))
+        : Object.fromEntries(Object.entries(feedDraftDisplayOverrides).filter(([column]) => filteredColumns.includes(column))),
+      columnFallbacks: Object.fromEntries(
+        Object.entries(feedColumnFallbacks).filter(
+          ([column, fallback]) => filteredColumns.includes(column) && fallback && fallback !== column && !fallback.startsWith("__proch__:")
+        )
+      )
     };
   }
 
@@ -3802,7 +3817,8 @@ export function PlaygroundWorkspace({ actor, accessToken, devRole, onSignOut }: 
           hidden: existingFeed?.hidden,
           fragments: existingFeed?.fragments ?? [],
           anchorFilterColumns: config.anchorFilterColumns,
-          prochColumns: config.prochColumns
+          prochColumns: config.prochColumns,
+          columnFallbacks: config.columnFallbacks
         }
       });
       // Anti-overlap: se o numero/disposicao de colunas mudou, os outros
@@ -4705,6 +4721,7 @@ export function PlaygroundWorkspace({ actor, accessToken, devRole, onSignOut }: 
       setEditingFeedId(null);
       setFeedAnchorFilterColumns([]);
       setFeedProchColumns([]);
+      setFeedColumnFallbacks({});
       setFeedFilterDrafts({});
       if (feedTableOptions.length > 0) {
         startNewFeed();
@@ -4777,7 +4794,8 @@ export function PlaygroundWorkspace({ actor, accessToken, devRole, onSignOut }: 
           hideColumnHeader: feed.hideColumnHeader,
           hidden: false,
           anchorFilterColumns: feed.anchorFilterColumns,
-          prochColumns: feed.prochColumns
+          prochColumns: feed.prochColumns,
+          columnFallbacks: feed.columnFallbacks
         }
       }).page
     );
@@ -6817,9 +6835,39 @@ export function PlaygroundWorkspace({ actor, accessToken, devRole, onSignOut }: 
                                         onChange={(event) => updateFeedColumnLabel(column, event.target.value)}
                                       />
                                     </label>
+                                    {enabled && !column.startsWith("__proch__:") ? (
+                                      <label className="sheet-form-field sheet-print-column-label-field">
+                                        <span>Se vazio, mostrar</span>
+                                        <select
+                                          value={feedColumnFallbacks[column] ?? ""}
+                                          data-testid={`playground-feed-column-fallback-${currentEditingFeed?.id ?? "new"}-${column}`}
+                                          onChange={(event) => {
+                                            const fallback = event.target.value;
+                                            setFeedColumnFallbacks((current) => {
+                                              const next = { ...current };
+                                              if (fallback) next[column] = fallback;
+                                              else delete next[column];
+                                              return next;
+                                            });
+                                          }}
+                                        >
+                                          <option value="">(nada: fica vazio)</option>
+                                          {orderedDialogColumns
+                                            .filter((candidate) => candidate !== column && !candidate.startsWith("__proch__:"))
+                                            .map((candidate) => (
+                                              <option key={candidate} value={candidate}>
+                                                {feedColumnLabels[candidate] && feedColumnLabels[candidate] !== candidate
+                                                  ? `${feedColumnLabels[candidate]} (${candidate})`
+                                                  : candidate}
+                                              </option>
+                                            ))}
+                                        </select>
+                                      </label>
+                                    ) : null}
                                     <div className="sheet-print-column-meta">
                                       <span>{enabled ? "Ativa" : "Desativada"}</span>
                                       {customLabel.trim() && customLabel.trim() !== column ? <span>Alias personalizado</span> : null}
+                                      {feedColumnFallbacks[column] ? <span>Se vazio: {feedColumnLabels[feedColumnFallbacks[column]] ?? feedColumnFallbacks[column]}</span> : null}
                                       {columnDisplayOverride ? (
                                         <span>FK: {columnDisplayOverride}</span>
                                       ) : columnRelation ? (

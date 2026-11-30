@@ -339,6 +339,11 @@ function normalizeFeed(input: unknown): PlaygroundFeed | null {
     : [];
 
   const anchorFilterColumns = normalizeAnchorFilterColumns(query, normalizeStringArray(raw.anchorFilterColumns));
+  const columnFallbacks = Object.fromEntries(
+    Object.entries(normalizeStringMap(raw.columnFallbacks, cleanedColumns)).filter(
+      ([column, fallback]) => fallback && fallback !== column && !isProchColumnId(fallback)
+    )
+  );
 
   return {
     id,
@@ -359,6 +364,7 @@ function normalizeFeed(input: unknown): PlaygroundFeed | null {
     fragments,
     anchorFilterColumns,
     prochColumns: referencedProchColumns,
+    ...(Object.keys(columnFallbacks).length > 0 ? { columnFallbacks } : {}),
     targetRow: position.row,
     targetCol: position.col,
     renderedAt: readNonEmptyString(raw.renderedAt) ?? new Date().toISOString()

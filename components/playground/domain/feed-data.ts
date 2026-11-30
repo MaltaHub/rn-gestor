@@ -53,7 +53,29 @@ export type PlaygroundFeedDataTarget = {
   prochColumns: PlaygroundProchColumn[];
   /** Fragmento com titulo ancorado: texto exibido na celula logo acima do canto. */
   anchoredTitle?: string;
+  /** "Se vazio, mostrar": coluna -> coluna reserva (fragmentos herdam do pai). */
+  columnFallbacks?: Record<string, string>;
 };
+
+function isEmptyFeedValue(value: unknown) {
+  return value == null || (typeof value === "string" && value.trim() === "");
+}
+
+/**
+ * Valor exibido de uma coluna do alimentador: o da propria coluna (com a FK expandida)
+ * ou, se vier vazio, o da coluna reserva ("Se vazio, mostrar"). So um nivel de reserva.
+ */
+export function resolveFeedColumnValue(
+  row: Record<string, unknown>,
+  column: string,
+  relationDisplayLookup: Record<string, Record<string, unknown>>,
+  columnFallbacks: Record<string, string> = {}
+): unknown {
+  const value = resolveDisplayValueFromLookup(row, column, relationDisplayLookup);
+  const fallback = columnFallbacks[column];
+  if (!fallback || fallback === column || !isEmptyFeedValue(value)) return value;
+  return resolveDisplayValueFromLookup(row, fallback, relationDisplayLookup);
+}
 
 /** Celula do titulo ancorado (linha de cima, mesma coluna do canto). Null sem titulo ou na linha 1. */
 export function getAnchoredTitleCell(target: Pick<PlaygroundFeedDataTarget, "anchoredTitle" | "position">) {
@@ -275,7 +297,8 @@ export function buildParentFeedDataTarget(feed: PlaygroundFeed): PlaygroundFeedD
     showPaginationInHeader: feed.showPaginationInHeader === true,
     hideColumnHeader: feed.hideColumnHeader === true,
     lockedFilterColumns: getParentLockedFilterColumns(feed),
-    prochColumns: feed.prochColumns ?? []
+    prochColumns: feed.prochColumns ?? [],
+    columnFallbacks: feed.columnFallbacks ?? {}
   };
 }
 
@@ -339,6 +362,7 @@ export function buildPlaygroundFeedDataTargets(feeds: PlaygroundFeed[]) {
         ),
         // Fragmentos herdam as colunas de PROCH do feed pai (mesmas chaves).
         prochColumns,
+        columnFallbacks: feed.columnFallbacks ?? {},
         ...(fragment.titleAnchor && fragment.valueLabel.trim() ? { anchoredTitle: fragment.valueLabel.trim() } : {})
       });
     }
@@ -485,7 +509,7 @@ export function getPlaygroundFeedCellAt(
     );
   }
 
-  const value = resolveDisplayValueFromLookup(sourceRow, column, relationDisplayLookup);
+  const value = resolveFeedColumnValue(sourceRow, column, relationDisplayLookup, target.columnFallbacks);
 
   return mergeFeedCellStyle(
     applyColumnStyle(

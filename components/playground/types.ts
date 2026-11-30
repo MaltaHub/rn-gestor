@@ -162,6 +162,8 @@ export type PlaygroundFeed = {
    * pelo usuario; este array carrega a configuracao de cada uma.
    */
   prochColumns: PlaygroundProchColumn[];
+  /** "Se vazio, mostrar": coluna -> coluna reserva exibida quando o valor vem vazio. */
+  columnFallbacks?: Record<string, string>;
   /**
    * Columns whose filter expression is part of the feed definition itself.
    * They cannot be edited via the runtime column popover (they're locked).
@@ -234,4 +236,6 @@ export type PendingFeedConfig = {
   prochColumns: PlaygroundProchColumn[];
   /** FKs expandidas ANTES de o alimentador existir (rascunho do configurador). */
   displayColumnOverrides?: Record<string, string>;
+  /** "Se vazio, mostrar": coluna -> coluna reserva. */
+  columnFallbacks?: Record<string, string>;
 };

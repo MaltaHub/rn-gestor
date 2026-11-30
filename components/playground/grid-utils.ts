@@ -667,6 +667,7 @@ export function upsertFeedDefinitionInPage(params: {
     fragments?: PlaygroundFeed["fragments"];
     anchorFilterColumns?: string[];
     prochColumns?: PlaygroundFeed["prochColumns"];
+    columnFallbacks?: Record<string, string>;
     renderedAt?: string;
   };
 }): { page: PlaygroundPage; feed: PlaygroundFeed } {
@@ -704,6 +705,7 @@ export function upsertFeedDefinitionInPage(params: {
     fragments: feed.fragments ?? [],
     anchorFilterColumns: normalizeAnchorFilterColumns(query, feed.anchorFilterColumns),
     prochColumns: feed.prochColumns ?? [],
+    ...(feed.columnFallbacks && Object.keys(feed.columnFallbacks).length > 0 ? { columnFallbacks: feed.columnFallbacks } : {}),
     targetRow: feed.targetRow,
     targetCol: feed.targetCol,
     renderedAt

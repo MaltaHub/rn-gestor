@@ -17,6 +17,7 @@ export function usePlaygroundFeedFormState() {
   const [feedAnchorFilterColumns, setFeedAnchorFilterColumns] = useState<string[]>([]);
   const [feedFilterDrafts, setFeedFilterDrafts] = useState<Record<string, string>>({});
   const [feedProchColumns, setFeedProchColumns] = useState<PlaygroundProchColumn[]>([]);
+  const [feedColumnFallbacks, setFeedColumnFallbacks] = useState<Record<string, string>>({});
   const [editingFeedId, setEditingFeedId] = useState<string | null>(null);
 
   return {
@@ -46,6 +47,8 @@ export function usePlaygroundFeedFormState() {
     setFeedFilterDrafts,
     feedProchColumns,
     setFeedProchColumns,
+    feedColumnFallbacks,
+    setFeedColumnFallbacks,
     editingFeedId,
     setEditingFeedId
   };
