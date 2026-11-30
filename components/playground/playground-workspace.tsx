@@ -1038,6 +1038,7 @@ export function PlaygroundWorkspace({ actor, accessToken, devRole, onSignOut }: 
     isRefreshing: feedDataRefreshing,
     recordsByTargetId: feedDataByTargetId,
     relationDisplayLookupByTargetId: feedRelationDisplayLookupByTargetId,
+    rowsByTargetId: feedRowsByTargetId,
     refreshAll: refreshAllFeedData,
     refreshFeed: refreshFeedData
   } = usePlaygroundFeedData({ page: activePage, requestAuth, relationCache, visibleTargetIds: visibleFeedTargetIds });
@@ -1077,9 +1078,9 @@ export function PlaygroundWorkspace({ actor, accessToken, devRole, onSignOut }: 
       if (!columnKey) return [];
 
       const lookup = feedRelationDisplayLookupByTargetId[target.id] ?? {};
-      return record.rows.map((row) => formatPlaygroundFeedValue(resolveFeedColumnValue(row, columnKey, lookup, target.columnFallbacks)));
+      return (feedRowsByTargetId[target.id] ?? record.rows).map((row) => formatPlaygroundFeedValue(resolveFeedColumnValue(row, columnKey, lookup, target.columnFallbacks)));
     },
-    [feedDataTargets, feedDataByTargetId, feedRelationDisplayLookupByTargetId]
+    [feedDataTargets, feedDataByTargetId, feedRelationDisplayLookupByTargetId, feedRowsByTargetId]
   );
 
   // Avalia as celulas-formula manuais (que nao estejam cobertas por alimentador).
