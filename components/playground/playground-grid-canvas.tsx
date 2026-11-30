@@ -756,6 +756,12 @@ export function PlaygroundGridCanvas(props: PlaygroundGridCanvasProps) {
     const lastPinnedTop = block.rect.top + block.rect.height - PLAYGROUND_FEED_HEADER_HEIGHT;
     if (anchorTop < naturalHeaderTop || anchorTop > lastPinnedTop) return null;
 
+    // Sem espaço ACIMA (bloco na 1a linha ou logo abaixo da régua A/B/C): fixar por
+    // dentro cobriria a primeira linha e a alça brigaria com a régua. Vai para baixo do bloco.
+    if (anchorTop - block.rect.top < PLAYGROUND_FEED_HEADER_HEIGHT) {
+      return { targetId: block.target.id, top: block.rect.height };
+    }
+
     const top = Math.max(
       -PLAYGROUND_FEED_HEADER_HEIGHT,
       Math.min(block.rect.height - PLAYGROUND_FEED_HEADER_HEIGHT, anchorTop - block.rect.top)

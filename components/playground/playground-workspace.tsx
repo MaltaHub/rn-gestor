@@ -153,7 +153,8 @@ import type {
   PlaygroundMode,
   PlaygroundPage,
   PlaygroundProchColumn,
-  PlaygroundSelection
+  PlaygroundSelection,
+  PlaygroundWorkbook
 } from "@/components/playground/types";
 import { AppFrame } from "@/components/workspace/app-frame";
 import { hasRequiredRole } from "@/lib/domain/access";
@@ -954,10 +955,14 @@ export function PlaygroundWorkspace({ actor, accessToken, devRole, onSignOut }: 
   }, []);
 
   const handleWorkbookHydrated = useCallback(
-    (initialPage: PlaygroundPage | null) => {
+    (initialPage: PlaygroundPage | null, _workbook: PlaygroundWorkbook, source: "local" | "cloud") => {
+      feedFacetCacheRef.current.clear();
+      // A nuvem chegou depois de abrir: NAO zera a tela. Zerar aqui fechava o Hub e
+      // limpava o formulario do alimentador no meio da edicao ("salvar duas vezes").
+      if (source === "cloud") return;
+
       const initialCell = initialPage ? findNearestVisibleCell(initialPage, { row: 0, col: 0 }) : null;
 
-      feedFacetCacheRef.current.clear();
       setSelection(initialCell ? buildCellSelection(initialCell) : null);
       setActiveCell(initialCell);
       setMode("edit");

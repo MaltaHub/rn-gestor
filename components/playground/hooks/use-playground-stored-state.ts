@@ -35,7 +35,12 @@ const CLOUD_RETRY_MS = 30_000;
 type UsePlaygroundStoredStateParams = {
   actor: CurrentActor;
   requestAuth: RequestAuth;
-  onHydrate?: (activePage: PlaygroundPage | null, workbook: PlaygroundWorkbook) => void;
+  /**
+   * `local` = abriu agora (copia deste navegador): a tela pode ser zerada.
+   * `cloud` = a nuvem trocou a pasta depois: a tela NAO e zerada (o usuario pode estar
+   * no meio de uma edicao, ex.: configurando um alimentador).
+   */
+  onHydrate?: (activePage: PlaygroundPage | null, workbook: PlaygroundWorkbook, source: "local" | "cloud") => void;
 };
 
 function activePageOf(workbook: PlaygroundWorkbook) {
@@ -87,7 +92,7 @@ export function usePlaygroundStoredState({ actor, requestAuth, onHydrate }: UseP
   const replaceFromSync = useCallback((next: PlaygroundWorkbook) => {
     ownChangeRef.current = true;
     setWorkbook(next);
-    onHydrateRef.current?.(activePageOf(next), next);
+    onHydrateRef.current?.(activePageOf(next), next, "cloud");
   }, []);
 
   const activePage = useMemo(() => (workbook ? activePageOf(workbook) : null), [workbook]);
@@ -209,7 +214,7 @@ export function usePlaygroundStoredState({ actor, requestAuth, onHydrate }: UseP
     workbookRef.current = loaded;
     setWorkbook(loaded);
     setHydratedStorageKey(storageKey);
-    onHydrateRef.current?.(activePageOf(loaded), loaded);
+    onHydrateRef.current?.(activePageOf(loaded), loaded, "local");
     loadFromCloudRef.current();
   }, [storageKey]);
 
