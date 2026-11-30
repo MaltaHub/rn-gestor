@@ -40,7 +40,7 @@ export type WhatsappDeps = {
   listarDocumentos(carroId: string): Promise<ArquivoBot[]>;
   listarFotos(carroId: string): Promise<ArquivoBot[]>;
   /** null = o recurso ainda não está disponível (ex.: PDF do estoque). */
-  gerarEstoque(termo: string | null): Promise<{ pdf: EstoquePdf } | { opcoes: string[] } | null>;
+  gerarEstoque(termo: string | null, usuario: UsuarioBot): Promise<{ pdf: EstoquePdf } | { opcoes: string[] } | null>;
   enviar(para: string, envio: EnvioWhatsapp): Promise<void>;
 };
 
@@ -121,7 +121,7 @@ export async function processarMensagemWhatsapp(mensagem: MensagemRecebida, deps
       return "nao_entendido";
     }
 
-    if (pedido.acao === "estoque") return await entregarEstoque(pedido, base, deps, concluir, responder);
+    if (pedido.acao === "estoque") return await entregarEstoque(pedido, usuario, base, deps, concluir, responder);
 
     const carro = await deps.buscarCarroPorPlaca(pedido.placa!);
     if (!carro) {
@@ -165,12 +165,13 @@ export async function processarMensagemWhatsapp(mensagem: MensagemRecebida, deps
 
 async function entregarEstoque(
   pedido: PedidoWhatsapp,
+  usuario: UsuarioBot,
   base: { acao: string; placa: string | null; interpretadoPor: "regra" | "llm" },
   deps: WhatsappDeps,
   concluir: (dados: Parameters<WhatsappDeps["concluir"]>[1]) => Promise<void>,
   responder: (envio: EnvioWhatsapp) => Promise<void>
 ): Promise<StatusPedido> {
-  const resultado = await deps.gerarEstoque(pedido.termo);
+  const resultado = await deps.gerarEstoque(pedido.termo, usuario);
   if (!resultado) {
     await concluir({ ...base, status: "nao_encontrado", detalhe: "Estoque em PDF ainda indisponível." });
     await responder({ tipo: "texto", texto: "O PDF do estoque ainda não está disponível por aqui." });

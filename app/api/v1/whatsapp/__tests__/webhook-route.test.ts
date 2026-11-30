@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const { afterMock } = vi.hoisted(() => ({ afterMock: vi.fn() }));
 vi.mock("next/server", async (importOriginal) => ({ ...(await importOriginal<typeof import("next/server")>()), after: afterMock }));
 vi.mock("@/lib/api/supabase-admin", () => ({ getSupabaseAdmin: () => ({}) }));
+vi.mock("@/lib/domain/print-server/estoque-pdf", () => ({ gerarEstoquePdf: vi.fn() }));
 
 const ENV = {
   WHATSAPP_ACCESS_TOKEN: "token-teste",

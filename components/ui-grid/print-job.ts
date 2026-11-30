@@ -252,7 +252,18 @@ function buildPrintHighlightBackground(colors: string[], opacityPercent = DEFAUL
   };
 }
 
-export async function executePrintJob(params: ExecutePrintJobParams) {
+export type PrintHtmlOptions = {
+  /** Momento impresso no cabeçalho (padrão: agora). */
+  now?: Date;
+  /** Fuso do cabeçalho: no servidor (UTC) passe "America/Sao_Paulo". */
+  timeZone?: string;
+};
+
+/**
+ * HTML completo da impressão (o mesmo do botão de impressão do grid). Puro: roda no
+ * navegador (executePrintJob) e no servidor (PDF do estoque pelo WhatsApp).
+ */
+export function buildPrintableHtml(params: ExecutePrintJobParams, options: PrintHtmlOptions = {}): string {
   if (params.columns.length === 0) {
     throw new Error("Selecione ao menos uma coluna para imprimir.");
   }
@@ -262,11 +273,12 @@ export async function executePrintJob(params: ExecutePrintJobParams) {
 
   const sections: PrintSection[] = [];
   const baseTitle = params.title.trim();
-  const printedAtDate = new Date();
-  const printedAt = `${printedAtDate.toLocaleDateString("pt-BR")} - ${printedAtDate.toLocaleTimeString("pt-BR", {
+  const printedAtDate = options.now ?? new Date();
+  const printedAt = `${printedAtDate.toLocaleDateString("pt-BR", { timeZone: options.timeZone })} - ${printedAtDate.toLocaleTimeString("pt-BR", {
     hour: "2-digit",
     minute: "2-digit",
-    second: "2-digit"
+    second: "2-digit",
+    timeZone: options.timeZone
   })}`;
   const sortedRows = [...params.rows];
   const sectionColumn = params.sectionColumn ?? "";
@@ -460,18 +472,7 @@ export async function executePrintJob(params: ExecutePrintJobParams) {
         `
       : "";
 
-  const printWindow = window.open("", "_blank");
-  if (!printWindow) {
-    throw new Error("Nao foi possivel abrir a janela de impressao.");
-  }
-
-  try {
-    printWindow.opener = null;
-  } catch {
-    // Ignore browsers that expose opener as read-only.
-  }
-
-  const printableHtml = `<!DOCTYPE html>
+  return `<!DOCTYPE html>
     <html lang="pt-BR">
       <head>
         <meta charset="utf-8" />
@@ -780,6 +781,20 @@ export async function executePrintJob(params: ExecutePrintJobParams) {
         </main>
       </body>
     </html>`;
+}
+
+export async function executePrintJob(params: ExecutePrintJobParams) {
+  const printableHtml = buildPrintableHtml(params);
+  const printWindow = window.open("", "_blank");
+  if (!printWindow) {
+    throw new Error("Nao foi possivel abrir a janela de impressao.");
+  }
+
+  try {
+    printWindow.opener = null;
+  } catch {
+    // Ignore browsers that expose opener as read-only.
+  }
 
   let printTriggered = false;
   const triggerPrint = () => {

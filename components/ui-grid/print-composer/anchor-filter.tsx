@@ -199,18 +199,4 @@ export function AnchorFilterPopover(props: AnchorFilterPopoverProps) {
   );
 }
 
-export function applyAnchorFilter(
-  rows: ReadonlyArray<Record<string, unknown>>,
-  filter: PrintAnchorFilter | null
-): Array<Record<string, unknown>> {
-  if (!filter || Object.keys(filter.values).length === 0) return rows as Array<Record<string, unknown>>;
-  return rows.filter((row) => {
-    for (const [column, allowed] of Object.entries(filter.values)) {
-      if (allowed.length === 0) continue;
-      const raw = row[column];
-      const literal = raw == null ? "" : String(raw);
-      if (!allowed.includes(literal)) return false;
-    }
-    return true;
-  });
-}
+export { applyAnchorFilter } from "@/components/ui-grid/print-composer/anchor-filter-apply";

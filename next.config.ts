@@ -14,6 +14,11 @@ const SECURITY_HEADERS = [
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
+  // Chromium headless do PDF do estoque (WhatsApp): fora do bundle e com o binário junto.
+  serverExternalPackages: ["@sparticuz/chromium", "puppeteer-core"],
+  outputFileTracingIncludes: {
+    "/api/v1/whatsapp/webhook": ["./node_modules/@sparticuz/chromium/bin/**"]
+  },
   async headers() {
     return [{ source: "/:path*", headers: SECURITY_HEADERS }];
   }

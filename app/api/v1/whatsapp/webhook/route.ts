@@ -2,6 +2,8 @@ import { NextRequest, NextResponse, after } from "next/server";
 import { getSupabaseAdmin } from "@/lib/api/supabase-admin";
 import { assinaturaValida, extrairMensagens, lerConfigWhatsapp, textosIguais } from "@/lib/domain/whatsapp/cloud-api";
 import { criarWhatsappDeps } from "@/lib/domain/whatsapp/repo";
+import { gerarEstoquePdf } from "@/lib/domain/print-server/estoque-pdf";
+import { parseAppRole } from "@/lib/domain/access";
 import { processarMensagemWhatsapp } from "@/lib/domain/whatsapp/service";
 
 export const runtime = "nodejs";
@@ -44,7 +46,16 @@ export async function POST(req: NextRequest) {
   const mensagens = extrairMensagens(corpo, config.phoneNumberId);
   if (mensagens.length > 0) {
     after(async () => {
-      const deps = criarWhatsappDeps(getSupabaseAdmin(), config, { gerarEstoque: async () => null });
+      const supabase = getSupabaseAdmin();
+      const deps = criarWhatsappDeps(supabase, config, {
+        // Mesmo acesso de quem pediu (o serviço já validou VENDEDOR+ e conta aprovada).
+        gerarEstoque: (termo, usuario) =>
+          gerarEstoquePdf({
+            supabase,
+            termo,
+            actor: { authUserId: null, role: parseAppRole(usuario.cargo) ?? "VENDEDOR", status: usuario.status, userId: usuario.id, userName: usuario.nome, userEmail: null }
+          })
+      });
       for (const mensagem of mensagens) {
         await processarMensagemWhatsapp(mensagem, deps).catch((error: unknown) => {
           console.error("[WHATSAPP_WEBHOOK_FAILED]", { mensagemId: mensagem.id, error: error instanceof Error ? error.message : String(error) });

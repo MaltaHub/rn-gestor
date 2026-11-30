@@ -16,6 +16,7 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",
+    "@sparticuz/chromium": "^158.0.0",
     "@supabase/supabase-js": "^2.57.4",
     "@tiptap/core": "^2.27.2",
     "@tiptap/extension-color": "^2.27.2",
@@ -32,6 +33,7 @@
     "@xyflow/react": "^12.10.2",
     "next": "^15.3.3",
     "pdfjs-dist": "^4.10.38",
+    "puppeteer-core": "^25.19.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "tesseract.js": "^5.1.1",

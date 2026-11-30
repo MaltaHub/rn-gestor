@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyAnchorFilter } from "@/components/ui-grid/print-composer/anchor-filter";
+import { applyAnchorFilter } from "@/components/ui-grid/print-composer/anchor-filter-apply";
 
 const rows = [
   { id: "1", local: "Loja 1", estado_venda: "DISPONÍVEL" },

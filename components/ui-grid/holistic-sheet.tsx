@@ -18,9 +18,7 @@ import {
   matchesPrintHighlightRule,
   type PrintSortRule
 } from "@/components/ui-grid/print-job";
-import {
-  applyAnchorFilter
-} from "@/components/ui-grid/print-composer/anchor-filter";
+import { applyAnchorFilter } from "@/components/ui-grid/print-composer/anchor-filter-apply";
 import { usePrintTemplates } from "@/components/ui-grid/print-composer/usePrintTemplates";
 import { usePrintMissingColumns } from "@/components/ui-grid/print-composer/use-print-missing-columns";
 import type {
