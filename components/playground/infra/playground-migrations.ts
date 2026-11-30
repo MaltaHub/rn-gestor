@@ -249,6 +249,7 @@ function normalizeFragment(raw: unknown, parentFeedId: string, fallbackPageSize:
     ...(nameRule ? { nameRule } : {}),
     valueLiteral,
     valueLabel: readNonEmptyString(raw.valueLabel) ?? valueLiteral,
+    ...(raw.titleAnchor === true ? { titleAnchor: true } : {}),
     position: normalizePosition(raw),
     columns: columns.length > 0 ? columns : undefined,
     columnLabels: Object.keys(columnLabels).length > 0 ? columnLabels : undefined,

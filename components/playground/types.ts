@@ -119,6 +119,8 @@ export type PlaygroundFeedFragment = {
   nameRule?: PlaygroundFragmentNameRule;
   valueLiteral: string;
   valueLabel: string;
+  /** Ancora o nome do fragmento (valueLabel) na celula logo acima do canto superior esquerdo. */
+  titleAnchor?: boolean;
   position: GridPosition;
   columns?: string[];
   columnLabels?: Record<string, string>;

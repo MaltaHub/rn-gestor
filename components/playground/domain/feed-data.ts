@@ -51,7 +51,15 @@ export type PlaygroundFeedDataTarget = {
   hideColumnHeader: boolean;
   lockedFilterColumns: string[];
   prochColumns: PlaygroundProchColumn[];
+  /** Fragmento com titulo ancorado: texto exibido na celula logo acima do canto. */
+  anchoredTitle?: string;
 };
+
+/** Celula do titulo ancorado (linha de cima, mesma coluna do canto). Null sem titulo ou na linha 1. */
+export function getAnchoredTitleCell(target: Pick<PlaygroundFeedDataTarget, "anchoredTitle" | "position">) {
+  if (!target.anchoredTitle || target.position.row <= 0) return null;
+  return { row: target.position.row - 1, col: target.position.col };
+}
 
 /** Chave estavel para indexacao do lookup de PROCH. */
 export function buildProchLookupKey(value: unknown): string {
@@ -330,7 +338,8 @@ export function buildPlaygroundFeedDataTargets(feeds: PlaygroundFeed[]) {
           new Set([...(fragment.sourceColumn ? [fragment.sourceColumn] : []), ...inheritedAnchorColumns])
         ),
         // Fragmentos herdam as colunas de PROCH do feed pai (mesmas chaves).
-        prochColumns
+        prochColumns,
+        ...(fragment.titleAnchor && fragment.valueLabel.trim() ? { anchoredTitle: fragment.valueLabel.trim() } : {})
       });
     }
   }
@@ -515,6 +524,19 @@ export function buildPlaygroundFeedCellIndex(
         }
       }
     }
+  }
+
+  // Titulos ancorados por ultimo: celula ja ocupada por outra area continua dela
+  // (a sobreposicao aparece em detectPlaygroundProblems).
+  for (const target of targets) {
+    const titleCell = getAnchoredTitleCell(target);
+    if (!titleCell || !target.anchoredTitle) continue;
+    const key = `${titleCell.row}:${titleCell.col}`;
+    if (cells[key]) continue;
+    cells[key] = mergeFeedCellStyle(
+      { value: target.anchoredTitle, style: { bold: true, color: "#0f172a" }, feedId: target.id },
+      baseCells[key]
+    );
   }
 
   return cells;

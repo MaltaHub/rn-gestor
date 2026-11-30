@@ -3608,6 +3608,17 @@ export function PlaygroundWorkspace({ actor, accessToken, devRole, onSignOut }: 
     }));
   }
 
+  function toggleHubFragmentTitleAnchor(enabled: boolean) {
+    if (!activeHubFeed || !activeHubFragment) return;
+
+    updateFragmentInActivePage(activeHubFeed.id, activeHubFragment.id, (_feed, fragment) => {
+      const next = { ...fragment, renderedAt: new Date().toISOString() };
+      if (enabled) next.titleAnchor = true;
+      else delete next.titleAnchor;
+      return next;
+    });
+  }
+
   function toggleHubFragmentColumn(column: string) {
     if (!activeHubFeed || !activeHubFragment) return;
 
@@ -6456,6 +6467,23 @@ export function PlaygroundWorkspace({ actor, accessToken, devRole, onSignOut }: 
                             data-testid={`playground-feed-fragment-title-${currentEditingFragment.id}`}
                             onChange={(event) => updateHubFragmentLabel(event.target.value)}
                           />
+                        </label>
+                        <label className="sheet-form-field">
+                          <span>
+                            <input
+                              type="checkbox"
+                              checked={currentEditingFragment.titleAnchor === true}
+                              data-testid={`playground-fragment-title-anchor-${currentEditingFragment.id}`}
+                              onChange={(event) => toggleHubFragmentTitleAnchor(event.target.checked)}
+                            />{" "}
+                            Ancorar o nome como título na célula de cima
+                            {currentEditingFragment.position.row > 0
+                              ? ` (${formatCellAddress(currentEditingFragment.position.row - 1, currentEditingFragment.position.col)})`
+                              : ""}
+                          </span>
+                          {currentEditingFragment.titleAnchor && currentEditingFragment.position.row === 0 ? (
+                            <small>O fragmento está na primeira linha: desça uma linha para o título aparecer.</small>
+                          ) : null}
                         </label>
                       </section>
 

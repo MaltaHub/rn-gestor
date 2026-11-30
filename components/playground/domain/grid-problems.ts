@@ -2,7 +2,11 @@ import { columnLabel } from "@/components/playground/grid-utils";
 import { getFeedTargetGridSize } from "@/components/playground/domain/feed-placement";
 import { gridRectsOverlap } from "@/components/playground/domain/collision";
 import { buildGridRect, getGridRectEnd } from "@/components/playground/domain/geometry";
-import type { PlaygroundFeedDataRecord, PlaygroundFeedDataTarget } from "@/components/playground/domain/feed-data";
+import {
+  getAnchoredTitleCell,
+  type PlaygroundFeedDataRecord,
+  type PlaygroundFeedDataTarget
+} from "@/components/playground/domain/feed-data";
 import type { GridRect, PlaygroundCell } from "@/components/playground/types";
 
 export type PlaygroundProblemKind = "covered" | "feed-overlap";
@@ -115,6 +119,22 @@ export function detectPlaygroundProblems(params: {
         message: `"${getTargetLabel(left.target)}" e "${getTargetLabel(right.target)}" estao sobrepostos em ${cellAddress(safeRow, safeCol)}.`
       });
     }
+  }
+
+  // --- Caso 3: titulo ancorado de fragmento caindo dentro de outra area.
+  for (const { target } of rects) {
+    const titleCell = getAnchoredTitleCell(target);
+    if (!titleCell) continue;
+    const titleRect = buildGridRect(titleCell, { rowSpan: 1, colSpan: 1 });
+    const other = rects.find((entry) => entry.target.id !== target.id && gridRectsOverlap(titleRect, entry.rect));
+    if (!other) continue;
+    problems.push({
+      id: `title-overlap:${target.id}:${other.target.id}`,
+      kind: "feed-overlap",
+      row: titleCell.row,
+      col: titleCell.col,
+      message: `O título de "${getTargetLabel(target)}" em ${cellAddress(titleCell.row, titleCell.col)} fica embaixo de "${getTargetLabel(other.target)}". Afaste o fragmento uma linha.`
+    });
   }
 
   problems.sort((a, b) => {
