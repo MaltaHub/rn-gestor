@@ -36,6 +36,9 @@
     "tesseract.js": "^5.1.1",
     "zod": "^4.4.3"
   },
+  "overrides": {
+    "prosemirror-view": "~1.42.9"
+  },
   "devDependencies": {
     "@playwright/test": "^1.58.2",
     "@testing-library/dom": "^10.4.1",
