@@ -797,6 +797,9 @@ function PlaygroundToolButton(props: {
   );
 }
 
+/** Alvo do diálogo "Expandir FK" quando o alimentador ainda não existe. */
+const FEED_DRAFT_TARGET_ID = "__feed-draft__";
+
 export function PlaygroundWorkspace({ actor, accessToken, devRole, onSignOut }: PlaygroundWorkspaceProps) {
   const requestAuth = useMemo<RequestAuth>(
     () => ({
@@ -916,6 +919,11 @@ export function PlaygroundWorkspace({ actor, accessToken, devRole, onSignOut }: 
   const [configFilterLoading, setConfigFilterLoading] = useState(false);
   const [relationCache, setRelationCache] = useState<Partial<Record<SheetKey, GridListPayload>>>({});
   const [feedRelationDialog, setFeedRelationDialog] = useState<FeedRelationDialogState | null>(null);
+  // Alimentador ainda não salvo: as FKs expandidas ficam aqui e vão junto ao criar.
+  const [feedDraftDisplayOverrides, setFeedDraftDisplayOverrides] = useState<Record<string, string>>({});
+  useEffect(() => {
+    setFeedDraftDisplayOverrides({});
+  }, [editingFeedId, feedTable]);
   // Expansao da FK do RESULTADO de um PROCH. Mesmo motor de caminho das
   // colunas do grid: `segments` sao os saltos ja escolhidos neste dialogo.
   const [prochExpandDialog, setProchExpandDialog] = useState<{ prochId: string; segments: string[] } | null>(null);
@@ -1972,7 +1980,12 @@ export function PlaygroundWorkspace({ actor, accessToken, devRole, onSignOut }: 
   function selectFeedRelationDisplayColumn(displayPath: string) {
     if (!feedRelationDialog) return;
 
-    updateFeedTargetDisplayOverride(feedRelationDialog.targetId, feedRelationDialog.sourceColumn, displayPath);
+    if (feedRelationDialog.targetId === FEED_DRAFT_TARGET_ID) {
+      const column = feedRelationDialog.sourceColumn;
+      setFeedDraftDisplayOverrides((current) => ({ ...current, [column]: displayPath }));
+    } else {
+      updateFeedTargetDisplayOverride(feedRelationDialog.targetId, feedRelationDialog.sourceColumn, displayPath);
+    }
     setFeedRelationDialog(null);
     setInfo(`FK ${feedRelationDialog.sourceColumn} expandida por ${displayPath}.`);
     setError(null);
@@ -3755,7 +3768,10 @@ export function PlaygroundWorkspace({ actor, accessToken, devRole, onSignOut }: 
       anchorFilterColumns: normalizeAnchorFilterColumns(normalizedQuery, feedAnchorFilterColumns).filter(
         (column) => !column.startsWith("__proch__:")
       ),
-      prochColumns: sanitizedProchColumns
+      prochColumns: sanitizedProchColumns,
+      displayColumnOverrides: editingFeedId
+        ? undefined
+        : Object.fromEntries(Object.entries(feedDraftDisplayOverrides).filter(([column]) => filteredColumns.includes(column)))
     };
   }
 
@@ -3779,7 +3795,7 @@ export function PlaygroundWorkspace({ actor, accessToken, devRole, onSignOut }: 
           targetRow: row,
           targetCol: col,
           query: config.query,
-          displayColumnOverrides: existingFeed?.displayColumnOverrides,
+          displayColumnOverrides: existingFeed?.displayColumnOverrides ?? config.displayColumnOverrides,
           showPaginationInHeader: config.showPaginationInHeader,
           hideColumnHeader: config.hideColumnHeader,
           // Preserva o estado oculto ao atualizar — senao o alimentador escondido reaparece.
@@ -6774,12 +6790,13 @@ export function PlaygroundWorkspace({ actor, accessToken, devRole, onSignOut }: 
                               const filterTestId = currentEditingFeed
                                 ? `playground-config-filter-trigger-${currentEditingFeed.id}-${column}`
                                 : `playground-config-filter-trigger-new-${column}`;
-                              // Só com o alimentador salvo e na mesma tabela: a expansão grava direto nele.
-                              const columnRelation =
-                                currentEditingFeed && currentEditingFeed.table === feedTable
-                                  ? RELATION_BY_SHEET_COLUMN[currentEditingFeed.table]?.[column]
-                                  : undefined;
-                              const columnDisplayOverride = currentEditingFeed?.displayColumnOverrides[column];
+                              // Salvo: grava no alimentador. Novo (ou tabela trocada): fica no rascunho e vai ao salvar.
+                              const savedTarget = currentEditingFeed && currentEditingFeed.table === feedTable ? currentEditingFeed : null;
+                              const columnRelation = feedTable ? RELATION_BY_SHEET_COLUMN[feedTable]?.[column] : undefined;
+                              const columnDisplayOverride = savedTarget
+                                ? savedTarget.displayColumnOverrides[column]
+                                : feedDraftDisplayOverrides[column];
+                              const columnTargetId = savedTarget?.id ?? FEED_DRAFT_TARGET_ID;
 
                               return (
                                 <div key={`feed-column-${column}`} className="sheet-order-item">
@@ -6816,23 +6833,31 @@ export function PlaygroundWorkspace({ actor, accessToken, devRole, onSignOut }: 
                                     </div>
                                   </div>
                                   <div className="sheet-order-actions">
-                                    {columnRelation && currentEditingFeed ? (
+                                    {columnRelation && feedTable ? (
                                       <button
                                         type="button"
                                         className="sheet-filter-clear-btn"
                                         disabled={!enabled}
-                                        data-testid={`playground-feed-column-relation-expand-${currentEditingFeed.id}-${column}`}
-                                        onClick={() => openFeedColumnRelationDialog(currentEditingFeed, column)}
+                                        data-testid={`playground-feed-column-relation-expand-${savedTarget?.id ?? "new"}-${column}`}
+                                        onClick={() => openFeedColumnRelationDialog({ id: columnTargetId, table: feedTable }, column)}
                                       >
                                         Expandir FK
                                       </button>
                                     ) : null}
-                                    {columnDisplayOverride && currentEditingFeed ? (
+                                    {columnDisplayOverride ? (
                                       <button
                                         type="button"
                                         className="sheet-filter-clear-btn"
-                                        data-testid={`playground-feed-column-relation-clear-${currentEditingFeed.id}-${column}`}
-                                        onClick={() => clearFeedTargetDisplayOverride(currentEditingFeed.id, column)}
+                                        data-testid={`playground-feed-column-relation-clear-${savedTarget?.id ?? "new"}-${column}`}
+                                        onClick={() =>
+                                          savedTarget
+                                            ? clearFeedTargetDisplayOverride(savedTarget.id, column)
+                                            : setFeedDraftDisplayOverrides((current) => {
+                                                const next = { ...current };
+                                                delete next[column];
+                                                return next;
+                                              })
+                                        }
                                       >
                                         Limpar FK
                                       </button>

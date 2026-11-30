@@ -232,4 +232,6 @@ export type PendingFeedConfig = {
   /** Columns whose filter is part of the feed definition (always applied, locked at runtime). */
   anchorFilterColumns: string[];
   prochColumns: PlaygroundProchColumn[];
+  /** FKs expandidas ANTES de o alimentador existir (rascunho do configurador). */
+  displayColumnOverrides?: Record<string, string>;
 };
