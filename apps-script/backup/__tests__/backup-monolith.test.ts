@@ -4,7 +4,8 @@ import { describe, expect, it } from "vitest";
 import { loadBackupScript } from "./gas-harness";
 
 /** Fora do espelho de proposito: log de auditoria (volume) e telemetria. */
-const OUTSIDE_BACKUP = ["client_errors", "log_alteracoes"];
+// playground_workbooks: rascunho pessoal do Playground (aprovado sem espelho, 2026-11-30).
+const OUTSIDE_BACKUP = ["client_errors", "log_alteracoes", "playground_workbooks"];
 
 function databaseTables() {
   const source = readFileSync(path.resolve(__dirname, "../../../lib/supabase/database.types.ts"), "utf8");
