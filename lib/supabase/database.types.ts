@@ -1661,6 +1661,30 @@ export type Database = {
           },
         ]
       }
+      playground_workbooks: {
+        Row: {
+          created_at: string
+          revisao: number
+          updated_at: string
+          user_id: string
+          workbook: Json
+        }
+        Insert: {
+          created_at?: string
+          revisao?: number
+          updated_at?: string
+          user_id: string
+          workbook: Json
+        }
+        Update: {
+          created_at?: string
+          revisao?: number
+          updated_at?: string
+          user_id?: string
+          workbook?: Json
+        }
+        Relationships: []
+      }
       price_change_contexts: {
         Row: {
           column_name: string

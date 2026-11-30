@@ -382,7 +382,8 @@ function normalizePage(raw: unknown, index: number, fallback: PlaygroundPage): P
     hiddenRows: normalizeHiddenMap(page.hiddenRows),
     hiddenColumns: normalizeHiddenMap(page.hiddenColumns),
     feeds,
-    updatedAt: readNonEmptyString(page.updatedAt) ?? new Date().toISOString()
+    updatedAt: readNonEmptyString(page.updatedAt) ?? new Date().toISOString(),
+    ...(page.localOnly === true ? { localOnly: true } : {})
   };
 }
 

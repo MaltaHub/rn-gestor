@@ -189,6 +189,8 @@ export type PlaygroundPage = {
   hiddenColumns: Record<string, boolean>;
   feeds: PlaygroundFeed[];
   updatedAt: string;
+  /** Existe so neste navegador (ainda nao enviada a nuvem). Ver domain/cloud-sync.ts. */
+  localOnly?: boolean;
 };
 
 /** Template de impressao salvo (opcoes visuais reutilizaveis), guardado no workbook. */

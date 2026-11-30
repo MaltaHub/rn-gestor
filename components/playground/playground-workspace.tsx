@@ -140,6 +140,7 @@ import { usePlaygroundFeedFormState } from "@/components/playground/hooks/use-pl
 import { usePlaygroundFeedData } from "@/components/playground/hooks/use-playground-feed-data";
 import { usePlaygroundPrint } from "@/components/playground/hooks/use-playground-print-dialog";
 import { usePlaygroundStoredState } from "@/components/playground/hooks/use-playground-stored-state";
+import { CloudSyncBanners, CloudSyncChip, LocalOnlyTabBadge } from "@/components/playground/cloud-sync-status";
 import { fetchPlaygroundColumnFacets, type PlaygroundFacetOption } from "@/components/playground/infra/playground-api";
 import type {
   PendingFeedConfig,
@@ -987,9 +988,11 @@ export function PlaygroundWorkspace({ actor, accessToken, devRole, onSignOut }: 
     activePage,
     updatePageById,
     updateActivePage,
-    updateWorkbookPreferences
+    updateWorkbookPreferences,
+    cloud
   } = usePlaygroundStoredState({
     actor,
+    requestAuth,
     onHydrate: handleWorkbookHydrated
   });
   const activeHubFeed = useMemo(() => {
@@ -4791,6 +4794,7 @@ export function PlaygroundWorkspace({ actor, accessToken, devRole, onSignOut }: 
       {error ? <p className="playground-banner is-error">{error}</p> : null}
       {!error && feedDataError ? <p className="playground-banner is-error">{feedDataError}</p> : null}
       {info ? <p className="playground-banner is-info">{info}</p> : null}
+      <CloudSyncBanners cloud={cloud} />
 
       <section className="playground-toolbar" aria-label="Ferramentas do playground">
         <div className="playground-toolbar-row">
@@ -4804,9 +4808,10 @@ export function PlaygroundWorkspace({ actor, accessToken, devRole, onSignOut }: 
                   onClick={() => switchPage(page.id)}
                   role="tab"
                   aria-selected={page.id === activePage.id}
-                  title={page.name}
+                  title={page.localOnly ? `${page.name} (só neste navegador)` : page.name}
                 >
                   {page.name}
+                  <LocalOnlyTabBadge page={page} />
                 </button>
               ))}
             </div>
@@ -4819,6 +4824,7 @@ export function PlaygroundWorkspace({ actor, accessToken, devRole, onSignOut }: 
             <PlaygroundToolButton label="Excluir pagina" onClick={removeActivePage} disabled={workbook.pages.length <= 1}>
               Del
             </PlaygroundToolButton>
+            <CloudSyncChip cloud={cloud} activePage={activePage} />
           </div>
 
           <div className="playground-tool-cluster playground-tool-cluster-formula">

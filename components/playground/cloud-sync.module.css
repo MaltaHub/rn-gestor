@@ -1,0 +1,83 @@
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 26px;
+  padding: 0 8px;
+  border: 1px solid var(--playground-border, #d4d4d8);
+  border-radius: 999px;
+  background: var(--playground-paper-soft, #fafafa);
+  color: var(--playground-ink, #18181b);
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #a1a1aa;
+}
+
+.ok .dot {
+  background: #16a34a;
+}
+
+.busy .dot {
+  background: #0284c7;
+}
+
+.warn .dot {
+  background: #d97706;
+}
+
+.bad .dot {
+  background: #dc2626;
+}
+
+.link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--playground-accent, #2563eb);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  width: min(1600px, 97vw);
+  margin: 6px auto 0;
+  padding: 8px 12px;
+  border: 1px solid #f0c36d;
+  border-radius: 10px;
+  background: #fff8e6;
+  color: #5c4100;
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.banner button {
+  padding: 4px 10px;
+  border: 1px solid #d9a93a;
+  border-radius: 6px;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.tabBadge {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-left: 5px;
+  border-radius: 50%;
+  background: #d97706;
+  vertical-align: middle;
+}
