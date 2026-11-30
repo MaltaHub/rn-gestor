@@ -758,7 +758,8 @@ export function PlaygroundGridCanvas(props: PlaygroundGridCanvasProps) {
 
     // Sem espaço ACIMA (bloco na 1a linha ou logo abaixo da régua A/B/C): fixar por
     // dentro cobriria a primeira linha e a alça brigaria com a régua. Vai para baixo do bloco.
-    if (anchorTop - block.rect.top < PLAYGROUND_FEED_HEADER_HEIGHT) {
+    // Só com o topo do bloco ainda visível; rolado por dentro dele, continua fixo no topo.
+    if (anchorTop <= block.rect.top) {
       return { targetId: block.target.id, top: block.rect.height };
     }
 
