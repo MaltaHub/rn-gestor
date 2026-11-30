@@ -1938,6 +1938,21 @@ export function PlaygroundWorkspace({ actor, accessToken, devRole, onSignOut }: 
     return;
   }
 
+  /** "Expandir FK" na lista de colunas do alimentador (mesmo diálogo do fragmento). */
+  function openFeedColumnRelationDialog(feed: { id: string; table: SheetKey }, column: string) {
+    const relation = RELATION_BY_SHEET_COLUMN[feed.table]?.[column];
+    if (!relation) return;
+
+    setFeedRelationDialog({
+      targetId: feed.id,
+      sourceColumn: column,
+      targetTable: relation.table,
+      keyColumn: relation.keyColumn,
+      segments: []
+    });
+    void ensureFeedRelationLoaded(relation.table);
+  }
+
   function openHubFragmentRelationDialog(column: string) {
     if (!activeHubFeed || !activeHubFragment) return;
 
@@ -6759,6 +6774,12 @@ export function PlaygroundWorkspace({ actor, accessToken, devRole, onSignOut }: 
                               const filterTestId = currentEditingFeed
                                 ? `playground-config-filter-trigger-${currentEditingFeed.id}-${column}`
                                 : `playground-config-filter-trigger-new-${column}`;
+                              // Só com o alimentador salvo e na mesma tabela: a expansão grava direto nele.
+                              const columnRelation =
+                                currentEditingFeed && currentEditingFeed.table === feedTable
+                                  ? RELATION_BY_SHEET_COLUMN[currentEditingFeed.table]?.[column]
+                                  : undefined;
+                              const columnDisplayOverride = currentEditingFeed?.displayColumnOverrides[column];
 
                               return (
                                 <div key={`feed-column-${column}`} className="sheet-order-item">
@@ -6782,6 +6803,11 @@ export function PlaygroundWorkspace({ actor, accessToken, devRole, onSignOut }: 
                                     <div className="sheet-print-column-meta">
                                       <span>{enabled ? "Ativa" : "Desativada"}</span>
                                       {customLabel.trim() && customLabel.trim() !== column ? <span>Alias personalizado</span> : null}
+                                      {columnDisplayOverride ? (
+                                        <span>FK: {columnDisplayOverride}</span>
+                                      ) : columnRelation ? (
+                                        <span>FK disponivel</span>
+                                      ) : null}
                                       {filterActive ? (
                                         <span title={describeFeedFilterExpression(filterExpression.trim())}>
                                           Filtro: {describeFeedFilterExpression(filterExpression.trim())}
@@ -6790,6 +6816,27 @@ export function PlaygroundWorkspace({ actor, accessToken, devRole, onSignOut }: 
                                     </div>
                                   </div>
                                   <div className="sheet-order-actions">
+                                    {columnRelation && currentEditingFeed ? (
+                                      <button
+                                        type="button"
+                                        className="sheet-filter-clear-btn"
+                                        disabled={!enabled}
+                                        data-testid={`playground-feed-column-relation-expand-${currentEditingFeed.id}-${column}`}
+                                        onClick={() => openFeedColumnRelationDialog(currentEditingFeed, column)}
+                                      >
+                                        Expandir FK
+                                      </button>
+                                    ) : null}
+                                    {columnDisplayOverride && currentEditingFeed ? (
+                                      <button
+                                        type="button"
+                                        className="sheet-filter-clear-btn"
+                                        data-testid={`playground-feed-column-relation-clear-${currentEditingFeed.id}-${column}`}
+                                        onClick={() => clearFeedTargetDisplayOverride(currentEditingFeed.id, column)}
+                                      >
+                                        Limpar FK
+                                      </button>
+                                    ) : null}
                                     <button
                                       type="button"
                                       className={`sheet-filter-trigger ${filterActive ? "is-active" : ""}`}
