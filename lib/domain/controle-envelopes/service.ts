@@ -1,306 +1,282 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
+import { describeAudit } from "@/lib/api/audit-context";
 import { type ActorContext, requireRole } from "@/lib/api/auth";
-import { ApiHttpError } from "@/lib/api/errors";
+import { ApiHttpError, databaseRuleMessage } from "@/lib/api/errors";
 import type { Database } from "@/lib/supabase/database.types";
 
 type Supabase = SupabaseClient<Database>;
 
-export const ENVELOPE_ITEMS = ["envelope", "chave_reserva"] as const;
+/**
+ * Controle de envelopes em PILHA: cada linha e um fato "o item esta com X desde
+ * retirado_em" (status com_usuario) ou "esta no envelope" (no_envelope). Vale a
+ * linha mais recente de cada veiculo + item (view controle_envelopes_atual).
+ * Mudar de posse = empilhar uma linha nova; nada e "fechado".
+ */
+export const ENVELOPE_ITEMS = ["envelope", "chave_reserva", "procuracao"] as const;
 export type EnvelopeItem = (typeof ENVELOPE_ITEMS)[number];
 
-export const ENVELOPE_STATUSES = ["com_usuario", "devolvido"] as const;
-export type EnvelopeStatus = (typeof ENVELOPE_STATUSES)[number];
+export const ENVELOPE_POSSES = ["com_usuario", "no_envelope"] as const;
+export type EnvelopePosse = (typeof ENVELOPE_POSSES)[number];
 
-const SELECT_COLUMNS =
-  "id,carro_id,item,status,usuario_auth_user_id,observacao,retirado_em,devolvido_em,created_at,updated_at";
+export const ENVELOPE_ITEM_LABEL: Record<EnvelopeItem, string> = {
+  envelope: "Envelope",
+  chave_reserva: "Chave reserva",
+  procuracao: "Procuração"
+};
+
+const SELECT_COLUMNS = "id,carro_id,item,status,usuario_auth_user_id,observacao,retirado_em,created_at,updated_at";
+
+export type EnvelopeRow = {
+  id: string;
+  carro_id: string;
+  item: string;
+  status: string;
+  usuario_auth_user_id: string | null;
+  observacao: string | null;
+  retirado_em: string;
+  created_at: string;
+  updated_at: string;
+  /** Nome de quem esta com o item (resolvido no servidor; todo papel ve). */
+  usuario_nome: string | null;
+};
 
 const isoDateTime = z
   .string()
   .trim()
   .refine((value) => !Number.isNaN(Date.parse(value)), "data invalida (use ISO 8601).");
 
-export const registrarRetiradaSchema = z.object({
+export const registrarPosseSchema = z.object({
   carro_id: z.string().uuid("carro_id invalido."),
   item: z.enum(ENVELOPE_ITEMS),
+  // Sem posse = "esta comigo" (compat. com o cliente antigo, que so retirava).
+  posse: z.enum(ENVELOPE_POSSES).default("com_usuario"),
   observacao: z.string().trim().max(500).optional().nullable(),
-  // overrides ADM: registrar em nome de outro usuario / hora retroativa
+  // overrides ADM: posse de outro usuario / hora retroativa
   usuario_auth_user_id: z.string().uuid().optional().nullable(),
   retirado_em: isoDateTime.optional().nullable()
 });
 
-export type RegistrarRetiradaInput = z.infer<typeof registrarRetiradaSchema>;
+export type RegistrarPosseInput = z.infer<typeof registrarPosseSchema>;
 
-export const registrarDevolucaoSchema = z.object({
-  // overrides ADM: marcar devolucao com outro usuario / data retroativa
-  usuario_auth_user_id: z.string().uuid().optional().nullable(),
+export const noEnvelopeSchema = z.object({
+  // override ADM: data/hora retroativa (aceita o nome antigo devolvido_em)
+  retirado_em: isoDateTime.optional().nullable(),
   devolvido_em: isoDateTime.optional().nullable()
 });
 
-export type RegistrarDevolucaoInput = z.infer<typeof registrarDevolucaoSchema>;
+export type NoEnvelopeInput = z.infer<typeof noEnvelopeSchema>;
 
 export const atualizarEnvelopeSchema = z
   .object({
     item: z.enum(ENVELOPE_ITEMS).optional(),
-    status: z.enum(ENVELOPE_STATUSES).optional(),
+    status: z.enum(ENVELOPE_POSSES).optional(),
     usuario_auth_user_id: z.string().uuid().nullable().optional(),
     observacao: z.string().trim().max(500).nullable().optional(),
-    retirado_em: isoDateTime.optional(),
-    devolvido_em: isoDateTime.nullable().optional()
+    retirado_em: isoDateTime.optional()
   })
   .refine((payload) => Object.keys(payload).length > 0, "Nada para atualizar.");
 
 export type AtualizarEnvelopeInput = z.infer<typeof atualizarEnvelopeSchema>;
 
-function hasAdminOverride(input: { usuario_auth_user_id?: string | null; retirado_em?: string | null; devolvido_em?: string | null }) {
-  // Tratamos null explicito como override (ADM removendo o autor, por exemplo).
-  return input.usuario_auth_user_id !== undefined || input.retirado_em != null || input.devolvido_em != null;
+type RawRow = Omit<EnvelopeRow, "usuario_nome">;
+
+function logAndThrow(code: string, message: string, error: unknown): never {
+  console.error(`[${code}]`, { error });
+  throw new ApiHttpError(500, code, message);
 }
 
-/** Lista retiradas de um carro. Por padrao so as abertas; com includeClosed devolve tambem as fechadas. */
-export async function listEnvelopesByCarro(
-  supabase: Supabase,
-  carroId: string,
-  options: { includeClosed?: boolean } = {}
-) {
-  let query = supabase.from("controle_envelopes").select(SELECT_COLUMNS).eq("carro_id", carroId);
-  if (!options.includeClosed) {
-    query = query.eq("status", "com_usuario");
+/** Nome de cada usuario que aparece como dono de uma posse. */
+async function withUserNames(supabase: Supabase, rows: RawRow[]): Promise<EnvelopeRow[]> {
+  const ids = Array.from(new Set(rows.map((row) => row.usuario_auth_user_id).filter((id): id is string => Boolean(id))));
+  const names = new Map<string, string>();
+  if (ids.length > 0) {
+    const { data, error } = await supabase.from("usuarios_acesso").select("auth_user_id,nome,email").in("auth_user_id", ids);
+    if (error) logAndThrow("ENVELOPE_USERS_FAILED", "Falha ao carregar os nomes dos usuarios.", error);
+    for (const user of data ?? []) {
+      if (user.auth_user_id) names.set(user.auth_user_id, user.nome || user.email || "Usuário");
+    }
   }
-  const { data, error } = await query.order("retirado_em", { ascending: false });
-
-  if (error) {
-    throw new ApiHttpError(500, "ENVELOPE_LIST_FAILED", "Falha ao consultar retiradas.", error);
-  }
-
-  return data ?? [];
+  return rows.map((row) => ({
+    ...row,
+    usuario_nome: row.usuario_auth_user_id ? names.get(row.usuario_auth_user_id) ?? null : null
+  }));
 }
 
-/** Atalho compat: so abertos (status=com_usuario). */
-export async function listEnvelopesAbertosByCarro(supabase: Supabase, carroId: string) {
-  return listEnvelopesByCarro(supabase, carroId, { includeClosed: false });
+function asRawRows(rows: Array<Partial<Record<keyof RawRow, string | null>>> | null): RawRow[] {
+  return (rows ?? []).filter((row): row is RawRow => Boolean(row.id && row.carro_id && row.item && row.status && row.retirado_em));
 }
 
-/**
- * Pendencias recentes: retiradas ainda EM ABERTO (status=com_usuario) de qualquer
- * veiculo, da mais recente para a mais antiga. Usado quando nenhuma placa esta
- * selecionada no atalho — mostra so o que precisa de atencao (devolucao).
- */
-export async function listEnvelopesRecentes(supabase: Supabase, limit = 20) {
+/** Estado atual de cada item do veiculo (uma linha por item). */
+export async function listEstadoAtualByCarro(supabase: Supabase, carroId: string) {
+  const { data, error } = await supabase
+    .from("controle_envelopes_atual")
+    .select(SELECT_COLUMNS)
+    .eq("carro_id", carroId)
+    .order("item", { ascending: true });
+  if (error) logAndThrow("ENVELOPE_LIST_FAILED", "Falha ao consultar os envelopes.", error);
+  return withUserNames(supabase, asRawRows(data));
+}
+
+/** Pilha completa do veiculo, da posse mais recente para a mais antiga. */
+export async function listHistoricoByCarro(supabase: Supabase, carroId: string) {
   const { data, error } = await supabase
     .from("controle_envelopes")
+    .select(SELECT_COLUMNS)
+    .eq("carro_id", carroId)
+    .order("retirado_em", { ascending: false })
+    .order("created_at", { ascending: false });
+  if (error) logAndThrow("ENVELOPE_LIST_FAILED", "Falha ao consultar o historico.", error);
+  return withUserNames(supabase, asRawRows(data));
+}
+
+/** Itens fora do envelope em qualquer veiculo, do mais recente para o mais antigo. */
+export async function listEnvelopesRecentes(supabase: Supabase, limit = 20) {
+  const { data, error } = await supabase
+    .from("controle_envelopes_atual")
     .select(SELECT_COLUMNS)
     .eq("status", "com_usuario")
     .order("retirado_em", { ascending: false })
     .limit(limit);
-
-  if (error) {
-    throw new ApiHttpError(500, "ENVELOPE_LIST_FAILED", "Falha ao consultar pendencias recentes.", error);
-  }
-
-  return data ?? [];
+  if (error) logAndThrow("ENVELOPE_LIST_FAILED", "Falha ao consultar pendencias recentes.", error);
+  return withUserNames(supabase, asRawRows(data));
 }
 
-/** Conta retiradas em aberto (status=com_usuario) em todos os veiculos — aciona o selo do atalho. */
+/** Itens fora do envelope em todos os veiculos — aciona o selo do atalho. */
 export async function contarEnvelopesAbertos(supabase: Supabase) {
   const { count, error } = await supabase
-    .from("controle_envelopes")
+    .from("controle_envelopes_atual")
     .select("id", { count: "exact", head: true })
     .eq("status", "com_usuario");
-
-  if (error) {
-    throw new ApiHttpError(500, "ENVELOPE_COUNT_FAILED", "Falha ao contar envelopes abertos.", error);
-  }
-
+  if (error) logAndThrow("ENVELOPE_COUNT_FAILED", "Falha ao contar envelopes fora do envelope.", error);
   return count ?? 0;
 }
 
+/** Procuracao so entra para veiculo com CRLV em PROCURACAO (ou que ja tem procuracao na pilha). */
+export async function procuracaoDisponivel(supabase: Supabase, carroId: string) {
+  const [documento, pilha] = await Promise.all([
+    supabase.from("documentos").select("estado_transferencia").eq("carro_id", carroId).maybeSingle(),
+    supabase
+      .from("controle_envelopes")
+      .select("id", { count: "exact", head: true })
+      .eq("carro_id", carroId)
+      .eq("item", "procuracao")
+  ]);
+  if (documento.error) logAndThrow("ENVELOPE_READ_FAILED", "Falha ao ler o CRLV do veiculo.", documento.error);
+  if (pilha.error) logAndThrow("ENVELOPE_READ_FAILED", "Falha ao ler a procuracao do veiculo.", pilha.error);
+  return documento.data?.estado_transferencia === "PROCURACAO" || (pilha.count ?? 0) > 0;
+}
+
+function describeHolder(row: Pick<EnvelopeRow, "status" | "usuario_nome">) {
+  return row.status === "no_envelope" ? "no envelope" : `com ${row.usuario_nome ?? "um usuário"}`;
+}
+
+function writeError(error: { code?: string; message?: string }, code: string, message: string): never {
+  const rule = databaseRuleMessage(error);
+  if (rule) throw new ApiHttpError(409, "REGRA", rule);
+  console.error(`[${code}]`, { error });
+  throw new ApiHttpError(400, code, message);
+}
+
 /**
- * Registra a retirada de um item. Bloqueia se ja existir uma retirada aberta
- * do mesmo item para o mesmo carro (regra de negocio). O indice unico parcial
- * no banco e o backstop contra corridas.
- *
- * Overrides ADM (usuario_auth_user_id, retirado_em) exigem role ADMINISTRADOR.
+ * Empilha uma posse. Usuario comum: "esta comigo" ou "No envelope". ADM: posse de
+ * outro usuario e hora retroativa. Repetir a posse atual nao gera linha nova.
  */
-export async function registrarRetirada(supabase: Supabase, actor: ActorContext, input: RegistrarRetiradaInput) {
-  if (hasAdminOverride(input)) {
+export async function registrarPosse(supabase: Supabase, actor: ActorContext, input: RegistrarPosseInput) {
+  if (input.usuario_auth_user_id !== undefined || input.retirado_em != null) {
     requireRole(actor, "ADMINISTRADOR");
   }
 
-  const abertos = await listEnvelopesAbertosByCarro(supabase, input.carro_id);
-  const jaAberto = abertos.find((row) => row.item === input.item);
-  if (jaAberto) {
-    throw new ApiHttpError(
-      409,
-      "ENVELOPE_JA_RETIRADO",
-      `Este ${input.item === "envelope" ? "envelope" : "chave reserva"} ja esta com um usuario. Registre a devolucao antes de retirar de novo.`,
-      { aberto: jaAberto }
-    );
+  if (input.item === "procuracao" && !(await procuracaoDisponivel(supabase, input.carro_id))) {
+    throw new ApiHttpError(409, "PROCURACAO_INDISPONIVEL", "Procuração só existe para veículo com o CRLV em PROCURAÇÃO.");
   }
 
-  const usuarioAuthUserId = input.usuario_auth_user_id !== undefined ? input.usuario_auth_user_id : actor.authUserId;
+  const holder =
+    input.posse === "no_envelope"
+      ? null
+      : input.usuario_auth_user_id !== undefined
+        ? input.usuario_auth_user_id
+        : actor.authUserId;
+
+  if (!input.retirado_em) {
+    const atual = (await listEstadoAtualByCarro(supabase, input.carro_id)).find((row) => row.item === input.item);
+    if (atual && atual.status === input.posse && (input.posse === "no_envelope" || atual.usuario_auth_user_id === holder)) {
+      throw new ApiHttpError(
+        409,
+        "ENVELOPE_SEM_MUDANCA",
+        `${ENVELOPE_ITEM_LABEL[input.item]} já está ${describeHolder(atual)}.`,
+        { atual }
+      );
+    }
+  }
+
   const insertPayload: Database["public"]["Tables"]["controle_envelopes"]["Insert"] = {
     carro_id: input.carro_id,
     item: input.item,
-    status: "com_usuario",
-    usuario_auth_user_id: usuarioAuthUserId,
+    status: input.posse,
+    usuario_auth_user_id: holder,
     observacao: input.observacao?.trim() || null
   };
-  if (input.retirado_em) {
-    insertPayload.retirado_em = input.retirado_em;
-  }
+  if (input.retirado_em) insertPayload.retirado_em = input.retirado_em;
 
-  const { data, error } = await supabase
-    .from("controle_envelopes")
-    .insert(insertPayload)
-    .select(SELECT_COLUMNS)
-    .single();
+  describeAudit(
+    input.posse === "no_envelope" ? `${ENVELOPE_ITEM_LABEL[input.item]} no envelope` : `${ENVELOPE_ITEM_LABEL[input.item]} com usuário`
+  );
+  const { data, error } = await supabase.from("controle_envelopes").insert(insertPayload).select(SELECT_COLUMNS).single();
+  if (error) writeError(error, "ENVELOPE_POSSE_FAILED", "Falha ao registrar a posse.");
 
-  if (error) {
-    if (error.code === "23505") {
-      throw new ApiHttpError(
-        409,
-        "ENVELOPE_JA_RETIRADO",
-        "Este item acabou de ser retirado por outro usuario. Atualize e tente novamente.",
-        error
-      );
-    }
-    throw new ApiHttpError(400, "ENVELOPE_RETIRADA_FAILED", "Falha ao registrar a retirada.", error);
-  }
-
-  return data;
+  const [row] = await withUserNames(supabase, asRawRows([data]));
+  return row;
 }
 
-/**
- * Fecha (devolve) uma retirada aberta pelo id.
- * Overrides ADM (usuario_auth_user_id, devolvido_em) exigem role ADMINISTRADOR.
- */
-export async function registrarDevolucao(
-  supabase: Supabase,
-  actor: ActorContext,
-  id: string,
-  overrides: RegistrarDevolucaoInput = {}
-) {
-  if (hasAdminOverride(overrides)) {
-    requireRole(actor, "ADMINISTRADOR");
-  }
-
-  const { data: atual, error: readError } = await supabase
-    .from("controle_envelopes")
-    .select(SELECT_COLUMNS)
-    .eq("id", id)
-    .maybeSingle();
-
-  if (readError) {
-    throw new ApiHttpError(400, "ENVELOPE_READ_FAILED", "Falha ao carregar a retirada.", readError);
-  }
-  if (!atual) {
-    throw new ApiHttpError(404, "NOT_FOUND", "Retirada nao encontrada.", { id });
-  }
-  if (atual.status === "devolvido") {
-    throw new ApiHttpError(409, "ENVELOPE_JA_DEVOLVIDO", "Esta retirada ja foi devolvida.", { id });
-  }
-
-  const updatePayload: Database["public"]["Tables"]["controle_envelopes"]["Update"] = { status: "devolvido" };
-  if (overrides.usuario_auth_user_id !== undefined) {
-    updatePayload.usuario_auth_user_id = overrides.usuario_auth_user_id;
-  }
-  if (overrides.devolvido_em) {
-    updatePayload.devolvido_em = overrides.devolvido_em;
-  }
-
-  const { data, error } = await supabase
-    .from("controle_envelopes")
-    .update(updatePayload)
-    .eq("id", id)
-    .select(SELECT_COLUMNS)
-    .single();
-
-  if (error) {
-    throw new ApiHttpError(400, "ENVELOPE_DEVOLUCAO_FAILED", "Falha ao registrar a devolucao.", error);
-  }
-
-  return data;
+/** Atalho "No envelope" a partir de uma linha (o item e o veiculo dela). */
+export async function registrarNoEnvelope(supabase: Supabase, actor: ActorContext, id: string, input: NoEnvelopeInput = {}) {
+  const { data: linha, error } = await supabase.from("controle_envelopes").select("carro_id,item").eq("id", id).maybeSingle();
+  if (error) logAndThrow("ENVELOPE_READ_FAILED", "Falha ao carregar o registro.", error);
+  if (!linha) throw new ApiHttpError(404, "NOT_FOUND", "Registro nao encontrado.", { id });
+  const item = ENVELOPE_ITEMS.find((entry) => entry === linha.item);
+  if (!item) throw new ApiHttpError(400, "ENVELOPE_ITEM_INVALIDO", "Item desconhecido.");
+  return registrarPosse(supabase, actor, {
+    carro_id: linha.carro_id,
+    item,
+    posse: "no_envelope",
+    retirado_em: input.retirado_em ?? input.devolvido_em ?? null
+  });
 }
 
-/**
- * Atualiza uma linha de retirada (ADMINISTRADOR). Permite mudar usuario, datas,
- * status, item e observacao. Toda mudanca passa por audit log.
- */
-export async function atualizarEnvelope(
-  supabase: Supabase,
-  actor: ActorContext,
-  id: string,
-  input: AtualizarEnvelopeInput
-) {
+/** ADM corrige uma linha da pilha (usuario, data, posse, item, observacao). */
+export async function atualizarEnvelope(supabase: Supabase, actor: ActorContext, id: string, input: AtualizarEnvelopeInput) {
   requireRole(actor, "ADMINISTRADOR");
-
-  const { data: atual, error: readError } = await supabase
-    .from("controle_envelopes")
-    .select(SELECT_COLUMNS)
-    .eq("id", id)
-    .maybeSingle();
-
-  if (readError) {
-    throw new ApiHttpError(400, "ENVELOPE_READ_FAILED", "Falha ao carregar a retirada.", readError);
-  }
-  if (!atual) {
-    throw new ApiHttpError(404, "NOT_FOUND", "Retirada nao encontrada.", { id });
-  }
 
   const updatePayload: Database["public"]["Tables"]["controle_envelopes"]["Update"] = {};
   if (input.item !== undefined) updatePayload.item = input.item;
   if (input.status !== undefined) updatePayload.status = input.status;
   if (input.usuario_auth_user_id !== undefined) updatePayload.usuario_auth_user_id = input.usuario_auth_user_id;
-  if (input.observacao !== undefined) {
-    updatePayload.observacao = input.observacao?.trim() || null;
-  }
+  if (input.status === "no_envelope") updatePayload.usuario_auth_user_id = null;
+  if (input.observacao !== undefined) updatePayload.observacao = input.observacao?.trim() || null;
   if (input.retirado_em !== undefined) updatePayload.retirado_em = input.retirado_em;
-  if (input.devolvido_em !== undefined) updatePayload.devolvido_em = input.devolvido_em;
 
+  describeAudit("Correção do controle de envelopes");
   const { data, error } = await supabase
     .from("controle_envelopes")
     .update(updatePayload)
     .eq("id", id)
     .select(SELECT_COLUMNS)
-    .single();
+    .maybeSingle();
+  if (error) writeError(error, "ENVELOPE_UPDATE_FAILED", "Falha ao atualizar o registro.");
+  if (!data) throw new ApiHttpError(404, "NOT_FOUND", "Registro nao encontrado.", { id });
 
-  if (error) {
-    if (error.code === "23505") {
-      throw new ApiHttpError(
-        409,
-        "ENVELOPE_JA_RETIRADO",
-        "Ja existe uma retirada aberta deste item para o veiculo.",
-        error
-      );
-    }
-    throw new ApiHttpError(400, "ENVELOPE_UPDATE_FAILED", "Falha ao atualizar a retirada.", error);
-  }
-
-  return data;
+  const [row] = await withUserNames(supabase, asRawRows([data]));
+  return row;
 }
 
-/** Apaga uma linha de retirada (ADMINISTRADOR). Audit log preserva o estado anterior. */
+/** ADM apaga uma linha da pilha. A auditoria do banco guarda o estado anterior. */
 export async function excluirEnvelope(supabase: Supabase, actor: ActorContext, id: string) {
   requireRole(actor, "ADMINISTRADOR");
 
-  const { data: atual, error: readError } = await supabase
-    .from("controle_envelopes")
-    .select(SELECT_COLUMNS)
-    .eq("id", id)
-    .maybeSingle();
-
-  if (readError) {
-    throw new ApiHttpError(400, "ENVELOPE_READ_FAILED", "Falha ao carregar a retirada.", readError);
-  }
-  if (!atual) {
-    throw new ApiHttpError(404, "NOT_FOUND", "Retirada nao encontrada.", { id });
-  }
-
-  const { error } = await supabase.from("controle_envelopes").delete().eq("id", id);
-  if (error) {
-    throw new ApiHttpError(400, "ENVELOPE_DELETE_FAILED", "Falha ao excluir a retirada.", error);
-  }
-
-  return atual;
+  describeAudit("Exclusão no controle de envelopes");
+  const { data, error } = await supabase.from("controle_envelopes").delete().eq("id", id).select(SELECT_COLUMNS).maybeSingle();
+  if (error) writeError(error, "ENVELOPE_DELETE_FAILED", "Falha ao excluir o registro.");
+  if (!data) throw new ApiHttpError(404, "NOT_FOUND", "Registro nao encontrado.", { id });
+  return data;
 }

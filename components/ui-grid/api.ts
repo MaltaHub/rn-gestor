@@ -688,43 +688,38 @@ export async function syncCarroCaracteristicas(params: {
 
 // ===== Atalhos: controle de envelopes + post-its =====
 
-export type EnvelopeItem = "envelope" | "chave_reserva";
+export type EnvelopeItem = "envelope" | "chave_reserva" | "procuracao";
 export type ObservacaoTipo = "fixo" | "urgente" | "observacao";
 
-export type EnvelopeAbertoRow = {
+/** Posse: com um usuario ou no envelope. Vale a linha mais recente de cada item. */
+export type EnvelopePosse = "com_usuario" | "no_envelope";
+
+export type EnvelopeRow = {
   id: string;
   carro_id: string;
   item: EnvelopeItem;
-  status: string;
+  status: EnvelopePosse;
   usuario_auth_user_id: string | null;
+  usuario_nome: string | null;
   observacao: string | null;
+  /** Desde quando vale esta posse. */
   retirado_em: string;
-  devolvido_em: string | null;
 };
 
-export type EnvelopeStatus = "com_usuario" | "devolvido";
-
-export async function listEnvelopesAbertos(params: {
-  carroId: string;
-  requestAuth: RequestAuth;
-  includeClosed?: boolean;
-}) {
+export async function listEnvelopesDoCarro(params: { carroId: string; requestAuth: RequestAuth; includeHistory?: boolean }) {
   const search = new URLSearchParams({ carro_id: params.carroId });
-  if (params.includeClosed) search.set("include_closed", "1");
-  const response = await fetchWithTimeout(`/api/v1/controle-envelopes?${search.toString()}`, {
-    cache: "no-store",
-    headers: buildRequestHeaders(params.requestAuth)
-  });
-
-  return parseApi<{ abertos: EnvelopeAbertoRow[]; rows: EnvelopeAbertoRow[]; include_closed: boolean }>(response);
+  if (params.includeHistory) search.set("include_closed", "1");
+  const response = await fetchAuthed(`/api/v1/controle-envelopes?${search.toString()}`, params.requestAuth, { cache: "no-store" });
+  return parseApi<{ atual: EnvelopeRow[]; rows: EnvelopeRow[]; include_closed: boolean; procuracao_disponivel: boolean }>(response);
 }
 
-export async function registrarRetiradaEnvelope(params: {
+export async function registrarPosseEnvelope(params: {
   requestAuth: RequestAuth;
   carroId: string;
   item: EnvelopeItem;
+  posse: EnvelopePosse;
   observacao?: string | null;
-  /** ADM: registrar em nome de outro usuario. */
+  /** ADM: posse de outro usuario. */
   usuarioAuthUserId?: string | null;
   /** ADM: data/hora retroativa em ISO 8601. */
   retiradoEm?: string | null;
@@ -732,88 +727,55 @@ export async function registrarRetiradaEnvelope(params: {
   const body: Record<string, unknown> = {
     carro_id: params.carroId,
     item: params.item,
+    posse: params.posse,
     observacao: params.observacao ?? null
   };
   if (params.usuarioAuthUserId !== undefined) body.usuario_auth_user_id = params.usuarioAuthUserId;
   if (params.retiradoEm) body.retirado_em = params.retiradoEm;
-  const response = await fetchWithTimeout("/api/v1/controle-envelopes", {
-    method: "POST",
-    headers: buildRequestHeaders(params.requestAuth),
-    body: JSON.stringify(body)
-  });
-
-  return parseApi<{ row: EnvelopeAbertoRow }>(response);
+  const response = await fetchAuthed("/api/v1/controle-envelopes", params.requestAuth, { method: "POST", body: JSON.stringify(body) });
+  return parseApi<{ row: EnvelopeRow }>(response);
 }
 
-export async function devolverEnvelope(params: {
-  requestAuth: RequestAuth;
-  id: string;
-  /** ADM: atribuir devolucao a outro usuario. */
-  usuarioAuthUserId?: string | null;
-  /** ADM: data/hora retroativa em ISO 8601. */
-  devolvidoEm?: string | null;
-}) {
-  const body: Record<string, unknown> = {};
-  if (params.usuarioAuthUserId !== undefined) body.usuario_auth_user_id = params.usuarioAuthUserId;
-  if (params.devolvidoEm) body.devolvido_em = params.devolvidoEm;
-  const response = await fetchWithTimeout(`/api/v1/controle-envelopes/${params.id}/devolver`, {
+/** Atalho "No envelope" para o item/veiculo da linha. */
+export async function noEnvelope(params: { requestAuth: RequestAuth; id: string; retiradoEm?: string | null }) {
+  const body = params.retiradoEm ? { retirado_em: params.retiradoEm } : {};
+  const response = await fetchAuthed(`/api/v1/controle-envelopes/${params.id}/devolver`, params.requestAuth, {
     method: "POST",
-    headers: buildRequestHeaders(params.requestAuth),
     body: JSON.stringify(body)
   });
-
-  return parseApi<{ row: EnvelopeAbertoRow }>(response);
+  return parseApi<{ row: EnvelopeRow }>(response);
 }
 
 export type AtualizarEnvelopeInput = {
   item?: EnvelopeItem;
-  status?: EnvelopeStatus;
+  status?: EnvelopePosse;
   usuario_auth_user_id?: string | null;
   observacao?: string | null;
   retirado_em?: string;
-  devolvido_em?: string | null;
 };
 
-export async function atualizarEnvelope(params: {
-  requestAuth: RequestAuth;
-  id: string;
-  patch: AtualizarEnvelopeInput;
-}) {
-  const response = await fetchWithTimeout(`/api/v1/controle-envelopes/${params.id}`, {
+export async function atualizarEnvelope(params: { requestAuth: RequestAuth; id: string; patch: AtualizarEnvelopeInput }) {
+  const response = await fetchAuthed(`/api/v1/controle-envelopes/${params.id}`, params.requestAuth, {
     method: "PATCH",
-    headers: buildRequestHeaders(params.requestAuth),
     body: JSON.stringify(params.patch)
   });
-
-  return parseApi<{ row: EnvelopeAbertoRow }>(response);
+  return parseApi<{ row: EnvelopeRow }>(response);
 }
 
 export async function excluirEnvelope(params: { requestAuth: RequestAuth; id: string }) {
-  const response = await fetchWithTimeout(`/api/v1/controle-envelopes/${params.id}`, {
-    method: "DELETE",
-    headers: buildRequestHeaders(params.requestAuth)
-  });
-
-  return parseApi<{ row: EnvelopeAbertoRow }>(response);
+  const response = await fetchAuthed(`/api/v1/controle-envelopes/${params.id}`, params.requestAuth, { method: "DELETE" });
+  return parseApi<{ row: EnvelopeRow }>(response);
 }
 
-/** Ultimas interacoes de envelope (todos os veiculos) — visao "recentes" do atalho. */
+/** Itens fora do envelope em todos os veiculos — visao "pendencias" do atalho. */
 export async function listEnvelopesRecentes(requestAuth: RequestAuth) {
-  const response = await fetchWithTimeout("/api/v1/controle-envelopes/recentes", {
-    cache: "no-store",
-    headers: buildRequestHeaders(requestAuth)
-  });
-
-  return parseApi<{ recentes: EnvelopeAbertoRow[] }>(response);
+  const response = await fetchAuthed("/api/v1/controle-envelopes/recentes", requestAuth, { cache: "no-store" });
+  return parseApi<{ recentes: EnvelopeRow[] }>(response);
 }
 
-/** Conta retiradas em aberto (todos os veiculos) — alimenta o selo do botao de envelope. */
+/** Itens fora do envelope (todos os veiculos) — alimenta o selo do botao de envelope. */
 export async function fetchEnvelopesAbertosCount(requestAuth: RequestAuth) {
-  const response = await fetchWithTimeout("/api/v1/controle-envelopes/abertos", {
-    cache: "no-store",
-    headers: buildRequestHeaders(requestAuth)
-  });
-
+  const response = await fetchAuthed("/api/v1/controle-envelopes/abertos", requestAuth, { cache: "no-store" });
   return parseApi<{ count: number }>(response);
 }
 

@@ -2261,6 +2261,28 @@ export type Database = {
         }
         Relationships: []
       }
+      controle_envelopes_atual: {
+        Row: {
+          carro_id: string | null
+          created_at: string | null
+          id: string | null
+          item: string | null
+          observacao: string | null
+          retirado_em: string | null
+          status: string | null
+          updated_at: string | null
+          usuario_auth_user_id: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "controle_envelopes_carro_id_fkey"
+            columns: ["carro_id"]
+            isOneToOne: false
+            referencedRelation: "carros"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Functions: {
       dispatch_backup_payload: { Args: { payload: Json }; Returns: undefined }
