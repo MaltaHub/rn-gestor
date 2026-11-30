@@ -30,6 +30,7 @@ import {
 } from "@/components/playground/domain/feed-query";
 import { PLAYGROUND_WORKBOOK_VERSION, normalizePlaygroundPreferences } from "@/components/playground/domain/workbook-model";
 import { normalizeGridPosition } from "@/components/playground/domain/geometry";
+import { migrarColunasLegadasDoAlimentador } from "@/components/playground/domain/legacy-columns";
 
 type UnknownRecord = Record<string, unknown>;
 
@@ -300,8 +301,9 @@ function normalizeProchColumns(raw: unknown): PlaygroundProchColumn[] {
     .filter((column): column is PlaygroundProchColumn => Boolean(column));
 }
 
-function normalizeFeed(raw: unknown): PlaygroundFeed | null {
-  if (!isRecord(raw)) return null;
+function normalizeFeed(input: unknown): PlaygroundFeed | null {
+  if (!isRecord(input)) return null;
+  const raw = migrarColunasLegadasDoAlimentador(input);
 
   const id = readNonEmptyString(raw.id);
   const table = readNonEmptyString(raw.table);
