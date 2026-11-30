@@ -18,7 +18,7 @@ export function lerConfigWhatsapp(): WhatsappConfig | null {
   const verifyToken = process.env.WHATSAPP_VERIFY_TOKEN?.trim();
   const phoneNumberId = process.env.WHATSAPP_PHONE_NUMBER_ID?.trim();
   if (!accessToken || !appSecret || !verifyToken || !phoneNumberId) return null;
-  return { accessToken, appSecret, verifyToken, phoneNumberId, graphVersion: process.env.WHATSAPP_GRAPH_VERSION?.trim() || "v23.0" };
+  return { accessToken, appSecret, verifyToken, phoneNumberId, graphVersion: process.env.WHATSAPP_GRAPH_VERSION?.trim() || "v25.0" };
 }
 
 export function textosIguais(a: string, b: string): boolean {

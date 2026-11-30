@@ -32,7 +32,7 @@ Chromium dentro da Vercel.
 
 ## Variáveis (Vercel, Sensitive, só Production)
 `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_APP_SECRET`, `WHATSAPP_VERIFY_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`,
-`WHATSAPP_GRAPH_VERSION` (padrão v23.0), `ANTHROPIC_API_KEY` (opcional).
+`WHATSAPP_GRAPH_VERSION` (padrão v25.0), `ANTHROPIC_API_KEY` (opcional).
 
 ## Riscos / rollback
 - Chip clonado de um vendedor da lista = acesso aos documentos: limite/hora, registro e corte no admin.
