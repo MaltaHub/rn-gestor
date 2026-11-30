@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import type { ReactNode } from "react";
 import type { CurrentActor } from "@/components/ui-grid/types";
+import { FILES_EXPLORER_MIN_ROLE, hasRequiredRole } from "@/lib/domain/access";
 import styles from "@/components/workspace/workspace-header.module.css";
 
 type WorkspaceHeaderProps = {
@@ -29,7 +30,7 @@ export function WorkspaceHeader({ actor, title, actions }: WorkspaceHeaderProps)
   const navItems = [
     { href: "/", label: "Home" },
     { href: "/playground", label: "Playground" },
-    { href: "/arquivos", label: "Arquivos" },
+    ...(hasRequiredRole(actor.role, FILES_EXPLORER_MIN_ROLE) ? [{ href: "/arquivos", label: "Arquivos" }] : []),
     { href: "/vendedor", label: "Vendedor" },
     ...(canAccessAudit ? [{ href: "/auditoria", label: "Auditoria" }] : []),
     ...(actor.role === "ADMINISTRADOR"

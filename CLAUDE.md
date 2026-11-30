@@ -95,7 +95,8 @@ import { apiFetch } from "@/lib/api/http-client";
 5. **`citext` está em `public`** e o leaked-password protection do Auth está desligado. Não dependa disso.
 6. **Arquivos = índice no cliente.** `/arquivos` carrega `GET /api/v1/files/index` (árvore +
    metadados, SEM URLs) uma vez e navega em memória. URLs assinadas só via `POST /api/v1/files/sign`
-   em lote. Mutação devolve só o que mudou. Upload: `uploads/prepare` → PUT no Storage → `uploads/finalize`.
+   em lote. Os dois exigem `FILES_EXPLORER_MIN_ROLE` (SECRETARIO, em `lib/domain/access.ts`): o VENDEDOR vê
+   fotos/documentos do veículo só pela área do vendedor. Mutação devolve só o que mudou. Upload: `uploads/prepare` → PUT no Storage → `uploads/finalize`.
 7. **OCR é um domínio só.** Leitura = `components/files/ocr/ocr-runtime.ts`; regras =
    `lib/domain/ocr/engine.ts` (puro); destinos SÓ pela allow-list `lib/domain/ocr/destinations.ts`;
    regras das pastas = `lib/domain/file-automations/rules.ts`.

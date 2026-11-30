@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, type ReactElement } from "react";
+import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { AuthStatusCard } from "@/components/auth/auth-status-card";
 import { BackupLinkWorkspace } from "@/components/admin/backup-link-workspace";
@@ -10,6 +11,7 @@ import { FileManagerWorkspace } from "@/components/files/file-manager-workspace"
 import { PlaygroundWorkspace } from "@/components/playground/playground-workspace";
 import { PersonalWorkspace } from "@/components/profile/personal-workspace";
 import { HolisticSheet, type AuditFilterDefaults } from "@/components/ui-grid/holistic-sheet";
+import { FILES_EXPLORER_MIN_ROLE, hasRequiredRole } from "@/lib/domain/access";
 import type { CurrentActor, Role } from "@/lib/domain/auth-session";
 import type { SheetKey } from "@/components/ui-grid/types";
 import styles from "@/components/ui-grid/ui-grid.module.css";
@@ -38,13 +40,23 @@ function buildNextPath(pathname: string, searchParams: { toString(): string }) {
 
 function renderWorkspace(view: WorkspaceView, props: WorkspaceSharedProps) {
   const views: Record<WorkspaceView, ReactElement> = {
-    files: (
+    files: hasRequiredRole(props.actor.role, FILES_EXPLORER_MIN_ROLE) ? (
       <FileManagerWorkspace
         actor={props.actor}
         accessToken={props.accessToken}
         devRole={props.devRole}
         onSignOut={props.onSignOut}
       />
+    ) : (
+      <AuthStatusCard
+        title="Acesso restrito"
+        description="Fotos e documentos dos veículos ficam na área do vendedor."
+        error="Seu perfil não tem acesso à árvore de arquivos."
+      >
+        <Link href="/vendedor" className="btn">
+          Ir para a área do vendedor
+        </Link>
+      </AuthStatusCard>
     ),
     users: (
       <UserAdminWorkspace
