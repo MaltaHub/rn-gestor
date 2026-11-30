@@ -13,6 +13,8 @@ export type AdminAccessUser = {
   status: string;
   foto: string | null;
   obs: string | null;
+  /** Número do bot de WhatsApp (só dígitos, com DDI) ou null. */
+  whatsapp_id: string | null;
   ultimo_login: string | null;
   aprovado_em: string | null;
   created_at: string;
@@ -60,6 +62,7 @@ export async function updateAdminUser(params: {
     obs?: string | null;
     cargo?: string;
     status?: string;
+    whatsapp_id?: string | null;
   };
 }) {
   const response = await fetchWithTimeout(`/api/v1/admin/users/${params.id}`, {

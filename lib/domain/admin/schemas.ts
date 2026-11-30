@@ -17,7 +17,8 @@ export const adminUserUpdateSchema = z
     nome: z.string().min(1).optional(),
     obs: z.union([z.string(), z.null()]).optional(),
     cargo: z.string().min(1).optional(),
-    status: z.string().min(1).optional()
+    status: z.string().min(1).optional(),
+    whatsapp_id: z.union([z.string().max(32), z.null()]).optional()
   })
   .strict()
   .refine(
@@ -25,7 +26,8 @@ export const adminUserUpdateSchema = z
       value.nome !== undefined ||
       value.obs !== undefined ||
       value.cargo !== undefined ||
-      value.status !== undefined,
+      value.status !== undefined ||
+      value.whatsapp_id !== undefined,
     { message: "Informe ao menos um campo para atualizar." }
   );
 

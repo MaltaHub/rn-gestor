@@ -1,12 +1,13 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { ApiHttpError } from "@/lib/api/errors";
+import { canonizarNumeroWhatsapp } from "@/lib/domain/whatsapp/numero";
 import type { AppRole } from "@/lib/domain/access";
 import type { Database } from "@/lib/supabase/database.types";
 
 type ApiSupabase = SupabaseClient<Database>;
 
 const ACCESS_USER_SELECT =
-  "id, auth_user_id, nome, email, cargo, status, foto, bio, telefone, obs, ultimo_login, aprovado_em, created_at, updated_at";
+  "id, auth_user_id, nome, email, cargo, status, foto, bio, telefone, whatsapp_id, obs, ultimo_login, aprovado_em, created_at, updated_at";
 
 const ROLE_LOOKUP_HINTS: Record<AppRole, string[]> = {
   VENDEDOR: ["VENDEDOR", "VENDOR", "COMERCIAL"],
@@ -39,6 +40,7 @@ export type AdminAccessUser = Pick<
   | "foto"
   | "bio"
   | "telefone"
+  | "whatsapp_id"
   | "obs"
   | "ultimo_login"
   | "aprovado_em"
@@ -328,6 +330,8 @@ export async function updateAdminAccessUser(params: {
     obs?: string | null;
     cargo?: string;
     status?: string;
+    /** Número do bot de WhatsApp (lista seleta); null/"" remove. */
+    whatsapp_id?: string | null;
   };
 }) {
   const { data: current, error: currentError } = await params.supabase
@@ -368,6 +372,15 @@ export async function updateAdminAccessUser(params: {
     nextUpdate.obs = params.updates.obs?.trim() ? params.updates.obs.trim() : null;
   }
 
+  if (params.updates.whatsapp_id !== undefined) {
+    const bruto = params.updates.whatsapp_id?.trim() ?? "";
+    const numero = bruto ? canonizarNumeroWhatsapp(bruto, "cadastro") : null;
+    if (bruto && !numero) {
+      throw new ApiHttpError(400, "ACCESS_WHATSAPP_INVALID", "WhatsApp inválido: use DDI + DDD + número (ex.: 55 11 99999-8888).");
+    }
+    nextUpdate.whatsapp_id = numero;
+  }
+
   if (params.updates.cargo !== undefined) {
     nextUpdate.cargo = await resolveIncomingRoleCode(params.supabase, params.updates.cargo);
   }
@@ -386,6 +399,9 @@ export async function updateAdminAccessUser(params: {
     .select(ACCESS_USER_SELECT)
     .single();
 
+  if (error?.code === "23505") {
+    throw new ApiHttpError(409, "ACCESS_WHATSAPP_TAKEN", "Este WhatsApp já está cadastrado para outro usuário.");
+  }
   if (error) {
     throw new ApiHttpError(500, "ACCESS_USER_UPDATE_FAILED", "Falha ao atualizar usuario de acesso.", error);
   }

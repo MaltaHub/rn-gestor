@@ -6,12 +6,19 @@ import { fullMoment, relativeMoment } from "@/components/admin/user-format";
 import { Avatar } from "@/components/ui/avatar";
 import { FocusDialog, dialogStyles } from "@/components/ui/dialog/focus-dialog";
 import { FormField, recordFormStyles } from "@/components/ui-grid/record-form-parts";
+import { formatarNumeroWhatsapp } from "@/lib/domain/whatsapp/numero";
 import styles from "@/components/admin/users.module.css";
 
-export type UserDraft = { nome: string; cargo: string; status: string; obs: string };
+export type UserDraft = { nome: string; cargo: string; status: string; obs: string; whatsapp_id: string };
 
 export function draftOf(user: AdminAccessUser): UserDraft {
-  return { nome: user.nome ?? "", cargo: user.cargo ?? "", status: user.status ?? "", obs: user.obs ?? "" };
+  return {
+    nome: user.nome ?? "",
+    cargo: user.cargo ?? "",
+    status: user.status ?? "",
+    obs: user.obs ?? "",
+    whatsapp_id: formatarNumeroWhatsapp(user.whatsapp_id)
+  };
 }
 
 /**
@@ -33,7 +40,7 @@ export function UserEditDialog(props: {
 }) {
   // O pai monta com key={user.id}: o rascunho nasce do usuário aberto.
   const { user } = props;
-  const [draft, setDraft] = useState<UserDraft>(() => (user ? draftOf(user) : { nome: "", cargo: "", status: "", obs: "" }));
+  const [draft, setDraft] = useState<UserDraft>(() => (user ? draftOf(user) : { nome: "", cargo: "", status: "", obs: "", whatsapp_id: "" }));
 
   if (!user) return null;
   const original = draftOf(user);
@@ -51,7 +58,7 @@ export function UserEditDialog(props: {
       testId="user-edit-dialog"
       onSubmit={(event) => {
         event.preventDefault();
-        if (dirty && !nameMissing) props.onSave({ ...draft, nome: draft.nome.trim(), obs: draft.obs.trim() });
+        if (dirty && !nameMissing) props.onSave({ ...draft, nome: draft.nome.trim(), obs: draft.obs.trim(), whatsapp_id: draft.whatsapp_id.trim() });
       }}
       footer={
         <>
@@ -123,6 +130,21 @@ export function UserEditDialog(props: {
                 </option>
               ))}
             </select>
+          </FormField>
+          <FormField
+            inputId="user-whatsapp"
+            label="WhatsApp do bot"
+            hint="Só números cadastrados aqui podem pedir documentos, fotos e estoque pelo WhatsApp. Vazio = sem acesso."
+            full
+          >
+            <input
+              id="user-whatsapp"
+              inputMode="tel"
+              placeholder="+55 (11) 99999-8888"
+              value={draft.whatsapp_id}
+              onChange={(event) => setDraft({ ...draft, whatsapp_id: event.target.value })}
+              data-testid="user-edit-whatsapp"
+            />
           </FormField>
           <FormField inputId="user-obs" label="Observação" full>
             <textarea id="user-obs" rows={2} value={draft.obs} onChange={(event) => setDraft({ ...draft, obs: event.target.value })} />

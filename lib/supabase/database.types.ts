@@ -1872,6 +1872,7 @@ export type Database = {
           telefone: string | null
           ultimo_login: string | null
           updated_at: string
+          whatsapp_id: string | null
         }
         Insert: {
           aprovado_em?: string | null
@@ -1889,6 +1890,7 @@ export type Database = {
           telefone?: string | null
           ultimo_login?: string | null
           updated_at?: string
+          whatsapp_id?: string | null
         }
         Update: {
           aprovado_em?: string | null
@@ -1906,6 +1908,7 @@ export type Database = {
           telefone?: string | null
           ultimo_login?: string | null
           updated_at?: string
+          whatsapp_id?: string | null
         }
         Relationships: [
           {
@@ -2198,6 +2201,56 @@ export type Database = {
             columns: ["carro_id"]
             isOneToOne: false
             referencedRelation: "carros"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      whatsapp_pedidos: {
+        Row: {
+          acao: string | null
+          created_at: string
+          detalhe: string | null
+          id: string
+          interpretado_por: string | null
+          mensagem_id: string
+          numero: string
+          placa: string | null
+          status: string
+          texto: string | null
+          usuario_id: string | null
+        }
+        Insert: {
+          acao?: string | null
+          created_at?: string
+          detalhe?: string | null
+          id?: string
+          interpretado_por?: string | null
+          mensagem_id: string
+          numero: string
+          placa?: string | null
+          status?: string
+          texto?: string | null
+          usuario_id?: string | null
+        }
+        Update: {
+          acao?: string | null
+          created_at?: string
+          detalhe?: string | null
+          id?: string
+          interpretado_por?: string | null
+          mensagem_id?: string
+          numero?: string
+          placa?: string | null
+          status?: string
+          texto?: string | null
+          usuario_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "whatsapp_pedidos_usuario_id_fkey"
+            columns: ["usuario_id"]
+            isOneToOne: false
+            referencedRelation: "usuarios_acesso"
             referencedColumns: ["id"]
           },
         ]
