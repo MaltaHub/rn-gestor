@@ -75,7 +75,7 @@ type VehicleAutomationRow = {
   estado_venda: string | null;
   em_estoque: boolean | null;
   data_venda: string | null;
-  tem_fotos?: boolean | null;
+  tirou_fotos?: boolean | null;
   ano_mod?: number | null;
   ano_fab?: number | null;
   hodometro?: number | null;
@@ -464,7 +464,7 @@ async function loadVehicleRowsById(supabase: FileAutomationSupabase, carroIds: s
       supabase
         .from("carros")
         .select(
-          "id, placa, chassi, estado_venda, em_estoque, data_venda, tem_fotos, ano_mod, ano_fab, hodometro, cor, foto_capa_id, modelos(modelo)"
+          "id, placa, chassi, estado_venda, em_estoque, data_venda, tirou_fotos, ano_mod, ano_fab, hodometro, cor, foto_capa_id, modelos(modelo)"
         )
         .in("id", chunk)
     )
@@ -603,7 +603,7 @@ export async function setManagedFolderAutomationPaused(input: {
 async function loadVehicleRowOrThrow(supabase: FileAutomationSupabase, carroId: string) {
   const { data, error } = await supabase
     .from("carros")
-    .select("id, placa, chassi, estado_venda, em_estoque, data_venda, tem_fotos, ano_mod, ano_fab, cor, modelos(modelo)")
+    .select("id, placa, chassi, estado_venda, em_estoque, data_venda, tirou_fotos, ano_mod, ano_fab, cor, modelos(modelo)")
     .eq("id", carroId)
     .maybeSingle();
 
@@ -800,11 +800,11 @@ export async function syncTemFotosForCar(supabase: FileAutomationSupabase, carro
 
   const { data: current, error: readError } = await supabase
     .from("carros")
-    .select("tem_fotos, foto_capa_id")
+    .select("tirou_fotos, foto_capa_id")
     .eq("id", carroId)
     .maybeSingle();
   if (readError) {
-    throw new ApiHttpError(500, "CARRO_READ_FAILED", "Falha ao ler tem_fotos do veiculo.", readError);
+    throw new ApiHttpError(500, "CARRO_READ_FAILED", "Falha ao ler tirou_fotos do veiculo.", readError);
   }
 
   if (!current) return hasPhotos;
@@ -835,8 +835,8 @@ export async function syncTemFotosForCar(supabase: FileAutomationSupabase, carro
     }
   }
 
-  const patch: { tem_fotos?: boolean; foto_capa_id?: string | null } = {};
-  if (current.tem_fotos !== hasPhotos) patch.tem_fotos = hasPhotos;
+  const patch: { tirou_fotos?: boolean; foto_capa_id?: string | null } = {};
+  if (current.tirou_fotos !== hasPhotos) patch.tirou_fotos = hasPhotos;
   if ((current.foto_capa_id ?? null) !== nextFotoCapaId) patch.foto_capa_id = nextFotoCapaId;
 
   if (Object.keys(patch).length > 0) {

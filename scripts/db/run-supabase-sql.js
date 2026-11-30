@@ -26,7 +26,7 @@ async function main() {
   }
 
   const query = sql ?? fs.readFileSync(path.resolve(file), 'utf8');
-  const res = await fetch(`https://api.supabase.com/v1/projects/${project}/db/query`, {
+  const res = await fetch(`https://api.supabase.com/v1/projects/${project}/database/query`, {
     method: 'POST',
     headers: {
       'Authorization': `Bearer ${token}`,

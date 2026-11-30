@@ -109,7 +109,7 @@ export async function listCarros(input: ListCarrosInput): Promise<ListCarrosOutp
   // Filtro por estágio da venda exige join com vendas (concluída).
   const filtraPorEstagio = Boolean(vendaEstagioIn && vendaEstagioIn.length > 0);
   const baseSelect =
-    "id, placa, chassi, local, estado_venda, em_estoque, tem_fotos, modelo_id, data_entrada, created_at, foto_capa_id, preco_original, ano_mod, ano_fab, hodometro, cor, ano_ipva_pago, tem_manual, tem_chave_r, modelos(modelo)";
+    "id, placa, chassi, local, estado_venda, em_estoque, tirou_fotos, modelo_id, data_entrada, created_at, foto_capa_id, preco_original, ano_mod, ano_fab, hodometro, cor, ano_ipva_pago, tem_manual, tem_chave_r, modelos(modelo)";
   // Tipado como `string` (não literal) p/ o parser de tipos do supabase-js não
   // tentar validar o embed dinâmico `vendas!inner(...)`.
   const selectStr: string = filtraPorEstagio
@@ -288,7 +288,7 @@ export async function updateCarro(input: UpdateCarroInput): Promise<UpdateCarroO
 
   return {
     ...data,
-    tem_fotos: temFotos
+    tirou_fotos: temFotos
   };
 }
 

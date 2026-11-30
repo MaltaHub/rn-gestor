@@ -71,6 +71,6 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 
     const temFotos = await ensureVehicleFileAutomations(supabase, id);
 
-    return apiOk({ finalizado, carro: { ...updatedCar, tem_fotos: temFotos } }, { request_id: requestId });
+    return apiOk({ finalizado, carro: { ...updatedCar, tirou_fotos: temFotos } }, { request_id: requestId });
   });
 }

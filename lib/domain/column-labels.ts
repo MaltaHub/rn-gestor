@@ -46,7 +46,7 @@ const COLUMN_LABELS: Record<string, string> = {
   proposito: "Propósito (venda/repasse)",
   debitos: "Débitos",
   debitos_valor: "Débitos (R$)",
-  tem_fotos: "Fotos",
+  tirou_fotos: "Tirou fotos",
   tem_chave_r: "Chave reserva",
   tem_manual: "Manual",
   descricao: "Descrição",

@@ -509,6 +509,7 @@ export type Database = {
           tem_chave_r: boolean | null
           tem_fotos: boolean
           tem_manual: boolean | null
+          tirou_fotos: boolean
           ultima_alteracao: string
           updated_at: string
         }
@@ -545,6 +546,7 @@ export type Database = {
           tem_chave_r?: boolean | null
           tem_fotos?: boolean
           tem_manual?: boolean | null
+          tirou_fotos?: boolean
           ultima_alteracao?: string
           updated_at?: string
         }
@@ -581,6 +583,7 @@ export type Database = {
           tem_chave_r?: boolean | null
           tem_fotos?: boolean
           tem_manual?: boolean | null
+          tirou_fotos?: boolean
           ultima_alteracao?: string
           updated_at?: string
         }
@@ -2317,6 +2320,7 @@ export type Database = {
           tem_chave_r: boolean | null
           tem_fotos: boolean
           tem_manual: boolean | null
+          tirou_fotos: boolean
           ultima_alteracao: string
           updated_at: string
         }
