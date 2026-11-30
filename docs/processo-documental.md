@@ -30,6 +30,10 @@ quando o carro é virado) e **crv_codigo_seguranca** (usado para emitir a ATPV-e
 **`documentos`** (1 linha por veículo) — o processo:
 - Compra: `origem` (COMPRA/TROCA), `remetente_id` (**fornecedor** — tabela `remetentes`, exibida
   como "Fornecedores": nome, CPF/CNPJ, contato, endereço), `valor_compra`.
+  Regras (trigger `fn_documentos_origem_regras`, decisão do Kaic em 2026-11-30): venda de origem
+  (`origem_venda_id`/`origem_finalizado_id`) informada ⇒ origem TROCA sozinha; fornecedor informado
+  sem origem ⇒ COMPRA sozinha; fornecedor só existe na COMPRA e veículo com venda de origem é sempre
+  TROCA (fora disso o banco barra com `REGRA:`).
 - CRLV: `estado_transferencia` = situação do CRLV
   - `AGUARDANDO` — o documento ainda não chegou (padrão);
   - `BRANCO` — chegou, ainda no nome do antigo dono;
