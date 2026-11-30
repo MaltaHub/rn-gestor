@@ -83,8 +83,8 @@ import { apiFetch } from "@/lib/api/http-client";
    monólito, **extraia primeiro**.
 2. **`fetchWithTimeout` duplicado** em `components/ui-grid/api.ts`, `components/admin/api.ts` e
    `components/profile/api.ts`. Se tocar em um, consolide em `lib/api/http-client.ts`.
-3. **`/api/v1/price-contexts`** aceita `table/row_id/column` livres e usa `client: any`. Área
-   sensível — adicione allow-list antes de qualquer mudança.
+3. **`/api/v1/price-contexts`** já valida tabela/coluna pela allow-list de `lib/domain/price-contexts/policy.ts`
+   e exige GERENTE. Coluna nova com contexto de preço entra nessa policy, nunca livre do cliente.
 4. **Auditoria é do BANCO, não do app.** A trigger `trg_00_auditoria` (`fn_auditoria_registrar`) grava
    `log_alteracoes` em toda tabela auditada: UPDATE só com os campos que mudaram (carimbos como `updated_at`
    não contam), autor = usuário dos cabeçalhos `x-rn-*` que `getSupabaseAdmin` manda (contexto em
@@ -135,6 +135,9 @@ import { apiFetch } from "@/lib/api/http-client";
 - ⚠️ **Regenere `lib/supabase/database.types.ts` na MESMA mudança** de qualquer migration de schema
   (e `npm run relations:generate`). O CI (`schema-types-sync`) falha sem isso; escape `[skip-types]`
   no commit só para migrations que não mudam os types (RLS/dados).
+- ⚠️ **Função `SECURITY DEFINER` em `public` vira RPC pública** (`/rest/v1/rpc/...` com a chave anon, que
+  está no browser). Na MESMA migration: `revoke execute on function ... from public, anon, authenticated`
+  (o servidor usa `service_role`). Foi assim que `grid_column_facets` vazava qualquer coluna até 2026-11-30.
 - **Mudanças destrutivas: expand/contract.** O banco é único e compartilhado com a produção:
   (1) adiciona o novo → (2) deploya o código na `main` → (3) remove o antigo em migration separada.
 

@@ -53,3 +53,7 @@ docs/ui-inventory.md
 
 # local Supabase CLI state
 supabase/.temp/
+
+
+# vercel link (id do projeto)
+.vercel
