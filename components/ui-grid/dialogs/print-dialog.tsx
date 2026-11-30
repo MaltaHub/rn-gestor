@@ -7,6 +7,8 @@ import composer from "@/components/ui-grid/dialogs/print-dialog.module.css";
 import { PrintHighlightEditor } from "@/components/ui-grid/print-highlight-editor";
 import { PrintComposerSidebar } from "@/components/ui-grid/print-composer/print-composer-sidebar";
 import { AnchorFilterTrigger, AnchorFilterPopover } from "@/components/ui-grid/print-composer/anchor-filter";
+import { MissingColumnsNotice } from "@/components/ui-grid/print-composer/missing-columns-notice";
+import type { PrintMissingColumnsApi } from "@/components/ui-grid/print-composer/use-print-missing-columns";
 import type { useGridPrintExport } from "@/components/ui-grid/hooks/useGridPrintExport";
 import { moveOrderedValue, toggleOrderedValue } from "@/components/ui-grid/core/ordered-values";
 import { toDisplay } from "@/components/ui-grid/value-format";
@@ -57,6 +59,7 @@ type PrintDialogProps = {
     error: string | null;
   };
   printActiveTemplateId: string | null;
+  printMissingColumns: PrintMissingColumnsApi;
 
   printAnchorFilter: AnchorTriggerProps["filter"];
   setPrintAnchorFilter: (filter: AnchorTriggerProps["filter"]) => void;
@@ -98,6 +101,7 @@ export function PrintDialog({
   printExport,
   printTemplatesApi,
   printActiveTemplateId,
+  printMissingColumns,
   printAnchorFilter,
   setPrintAnchorFilter,
   printAnchorPopoverOpen,
@@ -221,6 +225,7 @@ export function PrintDialog({
             </div>
           ) : null}
           <div className="print-composer-main-body">
+            <MissingColumnsNotice api={printMissingColumns} />
             <div className="sheet-dialog-grid">
               <label className="sheet-form-field">
                 <span>Titulo</span>

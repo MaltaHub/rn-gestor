@@ -22,6 +22,7 @@ import {
   applyAnchorFilter
 } from "@/components/ui-grid/print-composer/anchor-filter";
 import { usePrintTemplates } from "@/components/ui-grid/print-composer/usePrintTemplates";
+import { usePrintMissingColumns } from "@/components/ui-grid/print-composer/use-print-missing-columns";
 import type {
   PrintAnchorFilter,
   PrintTemplate,
@@ -468,6 +469,7 @@ export function HolisticSheet({
   const [printAnchorPopoverOpen, setPrintAnchorPopoverOpen] = useState(false);
   const [printSavingTemplate, setPrintSavingTemplate] = useState(false);
   const printActiveTemplateRef = useRef<PrintTemplate | null>(null);
+  const [printTemplateApplyToken, setPrintTemplateApplyToken] = useState(0);
   const [printDirty, setPrintDirty] = useState(false);
 
   // bulk-select: dialog "Selecionar por lista"
@@ -2545,6 +2547,7 @@ export function HolisticSheet({
     setPrintAnchorFilter(null);
     setPrintError(null);
     setPrintSubmitting(false);
+    setPrintTemplateApplyToken((token) => token + 1);
     closePrintFilterPopover();
   }
 
@@ -2592,6 +2595,7 @@ export function HolisticSheet({
     setPrintAnchorFilter(template.anchor_filter ?? null);
     setPrintActiveTemplateId(template.id);
     printActiveTemplateRef.current = template;
+    setPrintTemplateApplyToken((token) => token + 1);
     setPrintDirty(false);
     setPrintError(null);
     setPrintSubmitting(false);
@@ -4830,6 +4834,20 @@ export function HolisticSheet({
     printAnchorFilter
   ]);
 
+  const printMissingColumns = usePrintMissingColumns({
+    sheetKey: activeSheet.key,
+    template: printActiveTemplateId ? printActiveTemplateRef.current : null,
+    applyToken: printTemplateApplyToken,
+    allColumns,
+    addForeignColumn,
+    setPrintColumns,
+    setPrintFilters,
+    setPrintDisplayColumnOverrides,
+    setPrintSortRules,
+    setPrintSectionColumn,
+    setPrintSectionValues
+  });
+
   const printActiveTemplateSignature = useMemo(() => {
     if (!printActiveTemplateRef.current) return null;
     const template = printActiveTemplateRef.current;
@@ -6864,6 +6882,7 @@ export function HolisticSheet({
         printExport={printExport}
         printTemplatesApi={printTemplatesApi}
         printActiveTemplateId={printActiveTemplateId}
+        printMissingColumns={printMissingColumns}
         printAnchorFilter={printAnchorFilter}
         setPrintAnchorFilter={setPrintAnchorFilter}
         printAnchorPopoverOpen={printAnchorPopoverOpen}
