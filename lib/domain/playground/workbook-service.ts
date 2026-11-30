@@ -70,9 +70,18 @@ export async function carregarWorkbook(supabase: Supabase, actor: ActorContext):
 
 /**
  * Grava com trava otimista: so passa se a revisao da nuvem ainda e a que o
- * cliente leu. Caso contrario devolve 409 com a versao atual para o usuario escolher.
+ * cliente leu. Caso contrario devolve `conflito` com a versao atual para o usuario
+ * escolher (resposta normal, nao erro: em producao os `details` de erro nao chegam ao cliente).
  */
-export async function salvarWorkbook(supabase: Supabase, actor: ActorContext, input: SalvarWorkbookInput) {
+export type SalvarWorkbookResultado =
+  | { conflito: false; revisao: number; updated_at: string }
+  | { conflito: true; atual: PlaygroundWorkbookRecord | null };
+
+export async function salvarWorkbook(
+  supabase: Supabase,
+  actor: ActorContext,
+  input: SalvarWorkbookInput
+): Promise<SalvarWorkbookResultado> {
   const userId = await ownerId(supabase, actor);
   const bytes = new TextEncoder().encode(JSON.stringify(input.workbook)).length;
   if (bytes > PLAYGROUND_WORKBOOK_MAX_BYTES) {
@@ -90,11 +99,11 @@ export async function salvarWorkbook(supabase: Supabase, actor: ActorContext, in
       .single();
     if (error?.code === "23505") return conflito(supabase, userId);
     if (error) failed("PLAYGROUND_SAVE_FAILED", "Falha ao salvar o Playground na nuvem.", error);
-    return data;
+    return { conflito: false, ...data };
   }
 
   if (!input.forcar && atual.revisao !== input.revisao_base) {
-    throw new ApiHttpError(409, "PLAYGROUND_CONFLITO", "O Playground foi salvo em outra aba ou computador.", { atual });
+    return { conflito: true, atual };
   }
 
   const { data, error } = await supabase
@@ -106,10 +115,9 @@ export async function salvarWorkbook(supabase: Supabase, actor: ActorContext, in
     .maybeSingle();
   if (error) failed("PLAYGROUND_SAVE_FAILED", "Falha ao salvar o Playground na nuvem.", error);
   if (!data) return conflito(supabase, userId);
-  return data;
+  return { conflito: false, ...data };
 }
 
-async function conflito(supabase: Supabase, userId: string): Promise<never> {
-  const atual = await lerWorkbook(supabase, userId);
-  throw new ApiHttpError(409, "PLAYGROUND_CONFLITO", "O Playground foi salvo em outra aba ou computador.", { atual });
+async function conflito(supabase: Supabase, userId: string): Promise<SalvarWorkbookResultado> {
+  return { conflito: true, atual: await lerWorkbook(supabase, userId) };
 }

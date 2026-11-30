@@ -12,7 +12,8 @@ export async function GET(req: NextRequest) {
   });
 }
 
-// PUT /api/v1/playground/workbook -> grava a pasta do usuario logado (409 se a nuvem mudou).
+// PUT /api/v1/playground/workbook -> grava a pasta do usuario logado.
+// Nuvem mudou desde a leitura = 200 com { conflito: true, atual } (o usuario escolhe).
 export async function PUT(req: NextRequest) {
   return executeAuthenticatedApi(req, async ({ actor, supabase, requestId }) => {
     const body = await req.json().catch(() => null);
@@ -20,7 +21,7 @@ export async function PUT(req: NextRequest) {
     if (!parsed.success) {
       throw new ApiHttpError(400, "VALIDATION_FAILED", "Pasta do Playground invalida.");
     }
-    const saved = await salvarWorkbook(supabase, actor, parsed.data);
-    return apiOk({ revisao: saved.revisao, updated_at: saved.updated_at }, { request_id: requestId });
+    const resultado = await salvarWorkbook(supabase, actor, parsed.data);
+    return apiOk(resultado, { request_id: requestId });
   });
 }

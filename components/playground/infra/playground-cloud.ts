@@ -1,6 +1,6 @@
 import { fetchAuthed } from "@/components/ui-grid/api";
 import type { RequestAuth } from "@/components/ui-grid/types";
-import { ApiClientError, parseEnvelope } from "@/lib/api/http-client";
+import { parseEnvelope } from "@/lib/api/http-client";
 import { migratePlaygroundWorkbook } from "@/components/playground/infra/playground-migrations";
 import type { CloudWorkbookRecord } from "@/components/playground/domain/cloud-sync";
 import type { PlaygroundWorkbook } from "@/components/playground/types";
@@ -11,6 +11,13 @@ type RawRecord = { workbook: unknown; revisao: number; updated_at: string } | nu
 
 function toRecord(raw: RawRecord): CloudWorkbookRecord | null {
   return raw ? { workbook: migratePlaygroundWorkbook(raw.workbook), revisao: raw.revisao } : null;
+}
+
+/** A nuvem mudou desde a leitura: carrega a versao que venceu para o usuario escolher. */
+export class PlaygroundCloudConflict extends Error {
+  constructor(readonly atual: CloudWorkbookRecord | null) {
+    super("O Playground foi salvo em outra aba ou computador.");
+  }
 }
 
 export async function fetchCloudWorkbook(requestAuth: RequestAuth): Promise<CloudWorkbookRecord | null> {
@@ -32,12 +39,17 @@ export async function saveCloudWorkbook(
     },
     CLOUD_TIMEOUT_MS
   );
-  return parseEnvelope<{ revisao: number }>(response, { fallbackErrorMessage: "Falha ao salvar o Playground na nuvem" });
+  const data = await parseEnvelope<{ conflito: false; revisao: number } | { conflito: true; atual: RawRecord }>(response, {
+    fallbackErrorMessage: "Falha ao salvar o Playground na nuvem"
+  });
+  if (data.conflito) throw new PlaygroundCloudConflict(toRecord(data.atual));
+  return { revisao: data.revisao };
 }
 
-/** A versao da nuvem que venceu a corrida (vem no 409). */
 export function conflictRecord(error: unknown): CloudWorkbookRecord | null {
-  if (!(error instanceof ApiClientError) || error.status !== 409) return null;
-  const details = error.details as { atual?: RawRecord } | undefined;
-  return toRecord(details?.atual ?? null);
+  return error instanceof PlaygroundCloudConflict ? error.atual : null;
+}
+
+export function isCloudConflict(error: unknown): error is PlaygroundCloudConflict {
+  return error instanceof PlaygroundCloudConflict;
 }

@@ -13,7 +13,12 @@ import {
   workbookForCloud,
   type CloudWorkbookRecord
 } from "@/components/playground/domain/cloud-sync";
-import { conflictRecord, fetchCloudWorkbook, saveCloudWorkbook } from "@/components/playground/infra/playground-cloud";
+import {
+  conflictRecord,
+  fetchCloudWorkbook,
+  isCloudConflict,
+  saveCloudWorkbook
+} from "@/components/playground/infra/playground-cloud";
 import type { PlaygroundPage, PlaygroundPreferences, PlaygroundWorkbook } from "@/components/playground/types";
 import type { CurrentActor, RequestAuth } from "@/components/ui-grid/types";
 import { ApiClientError } from "@/lib/api/http-client";
@@ -112,10 +117,17 @@ export function usePlaygroundStoredState({ actor, requestAuth, onHydrate }: UseP
 
   const handleCloudError = useCallback(
     (error: unknown) => {
-      const conflict = conflictRecord(error);
-      if (conflict) {
-        setCloudConflict(conflict);
-        setCloudStatus("conflito");
+      if (isCloudConflict(error)) {
+        const conflict = conflictRecord(error);
+        if (conflict) {
+          setCloudConflict(conflict);
+          setCloudStatus("conflito");
+        } else {
+          // A pasta sumiu da nuvem no meio do caminho: recria a partir desta.
+          revisionRef.current = 0;
+          setCloudStatus("pendente");
+          setCloudTick((tick) => tick + 1);
+        }
         return;
       }
       if (error instanceof ApiClientError && error.status === 401) {
