@@ -157,6 +157,8 @@ import type {
   PlaygroundWorkbook
 } from "@/components/playground/types";
 import { AppFrame } from "@/components/workspace/app-frame";
+import { Icon } from "@/components/files/explorer/explorer-icons";
+import "@/styles/playground.css";
 import { hasRequiredRole } from "@/lib/domain/access";
 
 type PlaygroundWorkspaceProps = {
@@ -4829,7 +4831,7 @@ export function PlaygroundWorkspace({ actor, accessToken, devRole, onSignOut }: 
     return null;
   }
 
-  const toolbarGridLabel = `${activePage.rowCount} linhas x ${activePage.colCount} colunas`;
+  const toolbarGridLabel = `${activePage.rowCount} × ${activePage.colCount}`;
 
   return (
     <AppFrame
@@ -4852,40 +4854,13 @@ export function PlaygroundWorkspace({ actor, accessToken, devRole, onSignOut }: 
       <CloudSyncBanners cloud={cloud} />
 
       <section className="playground-toolbar" aria-label="Ferramentas do playground">
-        <div className="playground-toolbar-row">
-          <div className="playground-tool-cluster playground-tool-cluster-pages">
-            <div className="playground-page-tabs" role="tablist" aria-label="Paginas do playground">
-              {workbook.pages.map((page) => (
-                <button
-                  key={page.id}
-                  type="button"
-                  className={`playground-page-tab ${page.id === activePage.id ? "is-active" : ""}`}
-                  onClick={() => switchPage(page.id)}
-                  role="tab"
-                  aria-selected={page.id === activePage.id}
-                  title={page.localOnly ? `${page.name} (só neste navegador)` : page.name}
-                >
-                  {page.name}
-                  <LocalOnlyTabBadge page={page} />
-                </button>
-              ))}
-            </div>
-            <PlaygroundToolButton label="Nova pagina" onClick={addPage} disabled={workbook.pages.length >= PLAYGROUND_MAX_PAGES}>
-              +
-            </PlaygroundToolButton>
-            <PlaygroundToolButton label="Renomear pagina" onClick={promptRenameActivePage}>
-              Ab
-            </PlaygroundToolButton>
-            <PlaygroundToolButton label="Excluir pagina" onClick={removeActivePage} disabled={workbook.pages.length <= 1}>
-              Del
-            </PlaygroundToolButton>
-            <CloudSyncChip cloud={cloud} activePage={activePage} />
-          </div>
-
-          <div className="playground-tool-cluster playground-tool-cluster-formula">
+        <div className="playground-formula-bar">
             <span className="playground-name-box" title="Celula ativa">
               {activeCell ? formatCellAddress(activeCell.row, activeCell.col) : "--"}
             </span>
+            <PlaygroundToolButton label="Inserir funcao (=) e ver lista de formulas" onClick={openFormulaSuggestions}>
+              <span className="playground-fx" aria-hidden="true">ƒx</span>
+            </PlaygroundToolButton>
             <div className="playground-formula-field">
               <input
                 ref={formulaInputRef}
@@ -4954,143 +4929,158 @@ export function PlaygroundWorkspace({ actor, accessToken, devRole, onSignOut }: 
                   })()
                 : null}
             </div>
-            <PlaygroundToolButton label="Inserir funcao (=) e ver lista de formulas" onClick={openFormulaSuggestions}>
-              ƒx
-            </PlaygroundToolButton>
             <PlaygroundToolButton label="Aplicar valor" onClick={applyFormulaBarValue}>
-              OK
+              <Icon name="check" />
             </PlaygroundToolButton>
             <PlaygroundToolButton label="Limpar valor" onClick={clearSelectedValues}>
-              X
+              <Icon name="close" />
             </PlaygroundToolButton>
+        </div>
+
+        <div className="playground-ribbon">
+          <div className="playground-ribbon-scroll">
+            <div className="playground-tool-cluster" role="group" aria-label="Formatacao">
+              <label className="playground-color-swatch" title="Cor de fundo" aria-label="Cor de fundo">
+                <Icon name="droplet" />
+                <span className="playground-color-bar" style={{ backgroundColor: fillColor }} />
+                <input type="color" value={fillColor} onChange={(event) => setFillColor(event.target.value)} />
+              </label>
+              <label className="playground-color-swatch is-text" title="Cor do texto" aria-label="Cor do texto">
+                <strong aria-hidden="true">A</strong>
+                <span className="playground-color-bar" style={{ backgroundColor: textColor }} />
+                <input type="color" value={textColor} onChange={(event) => setTextColor(event.target.value)} />
+              </label>
+              <PlaygroundToolButton label="Negrito" onClick={() => setPaintBold((current) => !current)} active={paintBold}>
+                <Icon name="bold" className="playground-icon-bold" />
+              </PlaygroundToolButton>
+              <PlaygroundToolButton label="Aplicar formatacao" onClick={applyPaintToSelection} wide>
+                <Icon name="roller" />
+                <span className="playground-tool-label">Aplicar</span>
+              </PlaygroundToolButton>
+              <span className="playground-tool-divider" aria-hidden="true" />
+              <PlaygroundToolButton label="Limpar formatacao" onClick={resetSelectionPaint}>
+                <Icon name="eraser" />
+              </PlaygroundToolButton>
+              <PlaygroundToolButton label="Remover cor de fundo da selecao" onClick={removeSelectionFillColor}>
+                <Icon name="dropletOff" />
+              </PlaygroundToolButton>
+              <PlaygroundToolButton label="Copiar formatacao da celula ativa" onClick={copyActiveCellFormat}>
+                <Icon name="copy" />
+              </PlaygroundToolButton>
+              <PlaygroundToolButton
+                label="Colar formatacao na selecao"
+                onClick={pasteFormatToSelection}
+                disabled={!copiedStyle}
+              >
+                <Icon name="paste" />
+              </PlaygroundToolButton>
+              <span className="playground-tool-divider" aria-hidden="true" />
+              <PlaygroundToolButton
+                label="Formatar coluna do alimentador (segue o bloco ao mover)"
+                onClick={applyColumnFormatToSelection}
+              >
+                <Icon name="columnFormat" />
+              </PlaygroundToolButton>
+              <PlaygroundToolButton
+                label="Limpar formatacao da coluna do alimentador"
+                onClick={clearColumnFormatFromSelection}
+              >
+                <Icon name="columnFormatOff" />
+              </PlaygroundToolButton>
+            </div>
+
+            <div className="playground-tool-cluster" role="group" aria-label="Linhas e colunas">
+              <PlaygroundToolButton label="Adicionar 20 linhas" onClick={extendRows}>
+                <Icon name="rowsAdd" />
+              </PlaygroundToolButton>
+              <PlaygroundToolButton label="Remover 20 linhas" onClick={shrinkRows} disabled={activePage.rowCount <= PLAYGROUND_MIN_ROWS}>
+                <Icon name="rowsRemove" />
+              </PlaygroundToolButton>
+              <PlaygroundToolButton label="Adicionar 4 colunas" onClick={extendColumns}>
+                <Icon name="colsAdd" />
+              </PlaygroundToolButton>
+              <PlaygroundToolButton label="Remover 4 colunas" onClick={shrinkColumns} disabled={activePage.colCount <= PLAYGROUND_MIN_COLS}>
+                <Icon name="colsRemove" />
+              </PlaygroundToolButton>
+              <span className="playground-tool-divider" aria-hidden="true" />
+              <PlaygroundToolButton label="Ocultar linhas selecionadas" onClick={hideSelectedRows}>
+                <Icon name="eyeOff" />
+              </PlaygroundToolButton>
+              <PlaygroundToolButton label="Ocultar colunas selecionadas" onClick={hideSelectedColumns}>
+                <Icon name="columnsOff" />
+              </PlaygroundToolButton>
+              <PlaygroundToolButton label="Mostrar linhas" onClick={restoreHiddenRows} disabled={hiddenRowCount === 0}>
+                <Icon name="eye" />
+              </PlaygroundToolButton>
+              <PlaygroundToolButton label="Mostrar colunas" onClick={restoreHiddenColumns} disabled={hiddenColumnCount === 0}>
+                <Icon name="columns" />
+              </PlaygroundToolButton>
+            </div>
+
+            <div className="playground-tool-cluster" role="group" aria-label="Exibicao">
+              <PlaygroundToolButton
+                label={workbook.preferences.showGridLines ? "Ocultar linhas de grade" : "Mostrar linhas de grade"}
+                onClick={toggleGridLines}
+                active={workbook.preferences.showGridLines}
+              >
+                <Icon name="gridLines" />
+              </PlaygroundToolButton>
+              <PlaygroundToolButton
+                label={workbook.preferences.stripedRows ? "Desativar linhas destacadas (zebra)" : "Linhas destacadas (zebra cinza intercalada)"}
+                onClick={toggleStripedRows}
+                active={workbook.preferences.stripedRows}
+              >
+                <Icon name="stripes" />
+              </PlaygroundToolButton>
+              <span className="playground-tool-divider" aria-hidden="true" />
+              <PlaygroundToolButton label="Reduzir zoom" onClick={() => adjustGridZoom(-0.1)} disabled={workbook.preferences.zoom <= PLAYGROUND_MIN_ZOOM + 0.001}>
+                <Icon name="minus" />
+              </PlaygroundToolButton>
+              <button
+                type="button"
+                className="playground-zoom-value"
+                title="Restaurar zoom para 100% (Ctrl+0)"
+                data-testid="playground-zoom-reset"
+                onClick={resetGridZoom}
+              >
+                {`${Math.round(workbook.preferences.zoom * 100)}%`}
+              </button>
+              <PlaygroundToolButton label="Aumentar zoom" onClick={() => adjustGridZoom(0.1)} disabled={workbook.preferences.zoom >= PLAYGROUND_MAX_ZOOM - 0.001}>
+                <Icon name="plus" />
+              </PlaygroundToolButton>
+            </div>
           </div>
 
-          <div className="playground-tool-cluster">
-            <label className="playground-color-swatch" title="Cor de fundo" aria-label="Cor de fundo">
-              <span style={{ backgroundColor: fillColor }} />
-              <input type="color" value={fillColor} onChange={(event) => setFillColor(event.target.value)} />
-            </label>
-            <label className="playground-color-swatch is-text" title="Cor do texto" aria-label="Cor do texto">
-              <strong style={{ color: textColor }}>A</strong>
-              <input type="color" value={textColor} onChange={(event) => setTextColor(event.target.value)} />
-            </label>
-            <PlaygroundToolButton label="Negrito" onClick={() => setPaintBold((current) => !current)} active={paintBold}>
-              B
-            </PlaygroundToolButton>
-            <PlaygroundToolButton label="Aplicar formatacao" onClick={applyPaintToSelection}>
-              Fmt
-            </PlaygroundToolButton>
-            <PlaygroundToolButton label="Limpar formatacao" onClick={resetSelectionPaint}>
-              Tx
-            </PlaygroundToolButton>
-            <PlaygroundToolButton label="Remover cor de fundo da selecao" onClick={removeSelectionFillColor}>
-              Sem cor
-            </PlaygroundToolButton>
-            <PlaygroundToolButton label="Copiar formatacao da celula ativa" onClick={copyActiveCellFormat}>
-              Cp
-            </PlaygroundToolButton>
-            <PlaygroundToolButton
-              label="Colar formatacao na selecao"
-              onClick={pasteFormatToSelection}
-              disabled={!copiedStyle}
-            >
-              Cl
-            </PlaygroundToolButton>
-            <PlaygroundToolButton
-              label="Formatar coluna do alimentador (segue o bloco ao mover)"
-              onClick={applyColumnFormatToSelection}
-            >
-              Col
-            </PlaygroundToolButton>
-            <PlaygroundToolButton
-              label="Limpar formatacao da coluna do alimentador"
-              onClick={clearColumnFormatFromSelection}
-            >
-              Col✕
-            </PlaygroundToolButton>
-          </div>
+          <div className="playground-ribbon-end">
+            {mode === "target_select" ? (
+              <span className="playground-target-chip" role="status">
+                <Icon name="target" />
+                Clique na célula onde o alimentador começa
+                <button type="button" onClick={cancelTargetSelection} aria-label="Cancelar destino" title="Cancelar destino (Esc)">
+                  <Icon name="close" size={14} />
+                </button>
+              </span>
+            ) : null}
 
-          <div className="playground-tool-cluster">
-            <PlaygroundToolButton label="Adicionar 20 linhas" onClick={extendRows}>
-              +R
-            </PlaygroundToolButton>
-            <PlaygroundToolButton label="Remover 20 linhas" onClick={shrinkRows} disabled={activePage.rowCount <= PLAYGROUND_MIN_ROWS}>
-              -R
-            </PlaygroundToolButton>
-            <PlaygroundToolButton label="Adicionar 4 colunas" onClick={extendColumns}>
-              +C
-            </PlaygroundToolButton>
-            <PlaygroundToolButton label="Remover 4 colunas" onClick={shrinkColumns} disabled={activePage.colCount <= PLAYGROUND_MIN_COLS}>
-              -C
-            </PlaygroundToolButton>
-            <PlaygroundToolButton label="Ocultar linhas selecionadas" onClick={hideSelectedRows}>
-              Hr
-            </PlaygroundToolButton>
-            <PlaygroundToolButton label="Ocultar colunas selecionadas" onClick={hideSelectedColumns}>
-              Hc
-            </PlaygroundToolButton>
-            <PlaygroundToolButton label="Mostrar linhas" onClick={restoreHiddenRows} disabled={hiddenRowCount === 0}>
-              Sr
-            </PlaygroundToolButton>
-            <PlaygroundToolButton label="Mostrar colunas" onClick={restoreHiddenColumns} disabled={hiddenColumnCount === 0}>
-              Sc
-            </PlaygroundToolButton>
-            <PlaygroundToolButton
-              label={workbook.preferences.showGridLines ? "Ocultar linhas de grade" : "Mostrar linhas de grade"}
-              onClick={toggleGridLines}
-              active={workbook.preferences.showGridLines}
-            >
-              #
-            </PlaygroundToolButton>
-            <PlaygroundToolButton
-              label={workbook.preferences.stripedRows ? "Desativar linhas destacadas (zebra)" : "Linhas destacadas (zebra cinza intercalada)"}
-              onClick={toggleStripedRows}
-              active={workbook.preferences.stripedRows}
-            >
-              <span className="playground-stripe-icon" aria-hidden="true" />
-            </PlaygroundToolButton>
-          </div>
-
-          <div className="playground-tool-cluster">
-            <PlaygroundToolButton label="Reduzir zoom" onClick={() => adjustGridZoom(-0.1)} disabled={workbook.preferences.zoom <= PLAYGROUND_MIN_ZOOM + 0.001}>
-              -
-            </PlaygroundToolButton>
             <button
               type="button"
-              className="playground-mode-pill"
-              title="Restaurar zoom para 100% (Ctrl+0)"
-              data-testid="playground-zoom-reset"
-              onClick={resetGridZoom}
+              className="playground-feed-open"
+              title="Alimentadores"
+              aria-label="Alimentadores"
+              onClick={openFeedDialog}
             >
-              {`${Math.round(workbook.preferences.zoom * 100)}%`}
+              <Icon name="database" />
+              <span className="playground-tool-label">Alimentadores</span>
+              {activePage.feeds.length > 0 ? <span className="playground-feed-count">{activePage.feeds.length}</span> : null}
             </button>
-            <PlaygroundToolButton label="Aumentar zoom" onClick={() => adjustGridZoom(0.1)} disabled={workbook.preferences.zoom >= PLAYGROUND_MAX_ZOOM - 0.001}>
-              +
-            </PlaygroundToolButton>
-          </div>
-
-          <div className="playground-tool-cluster">
-            <PlaygroundToolButton label="Alimentadores" onClick={openFeedDialog} wide>
-              Feed
-            </PlaygroundToolButton>
             <PlaygroundToolButton
               label="Atualizar dados"
               onClick={() => void refreshFeeds(activePage.id)}
               disabled={activePage.feeds.length === 0}
             >
-              Sync
+              <Icon name="refresh" />
             </PlaygroundToolButton>
-            {mode === "target_select" ? (
-              <PlaygroundToolButton label="Cancelar destino" onClick={cancelTargetSelection}>
-                Esc
-              </PlaygroundToolButton>
-            ) : null}
-            <span className={`playground-mode-pill ${mode === "target_select" ? "is-target" : ""}`} title="Modo atual">
-              {mode === "target_select" ? "Destino" : "Editar"}
-            </span>
-          </div>
 
-          <div className="playground-tool-cluster">
             <details className="playground-print-menu">
               <summary
                 className="playground-tool-button"
@@ -5098,7 +5088,7 @@ export function PlaygroundWorkspace({ actor, accessToken, devRole, onSignOut }: 
                 aria-label="Imprimir"
                 data-testid="playground-print-menu"
               >
-                🖨
+                <Icon name="print" />
               </summary>
               <div
                 className="playground-print-pop"
@@ -5187,10 +5177,8 @@ export function PlaygroundWorkspace({ actor, accessToken, devRole, onSignOut }: 
                 </div>
               </div>
             </details>
-          </div>
 
-          {playgroundProblems.length > 0 ? (
-            <div className="playground-tool-cluster">
+            {playgroundProblems.length > 0 ? (
               <button
                 type="button"
                 className="playground-problem-flag"
@@ -5210,29 +5198,12 @@ export function PlaygroundWorkspace({ actor, accessToken, devRole, onSignOut }: 
                     : String(playgroundProblems.length)}
                 </span>
               </button>
-            </div>
-          ) : null}
-        </div>
-
-        <div className="playground-toolbar-row playground-toolbar-row-status">
-          <span title="Selecao">{formatSelectionAddress(selection)}</span>
-          <span title="Area usada">{pageUsedRange ? formatSelectionAddress(pageUsedRange) : "Vazia"}</span>
-          <span title="Tamanho da planilha">{toolbarGridLabel}</span>
-          <span title="Dados vivos">{activePage.feeds.length} feed(s)</span>
-          <span title="Atualizada">{formatRenderedAt(activePage.updatedAt)}</span>
-          {hiddenRowCount > 0 ? <span title="Linhas ocultas">{hiddenRowCount}r ocultas</span> : null}
-          {hiddenColumnCount > 0 ? <span title="Colunas ocultas">{hiddenColumnCount}c ocultas</span> : null}
+            ) : null}
+          </div>
         </div>
       </section>
 
       <section className="playground-sheet-card">
-        {mode === "target_select" ? (
-          <div className="playground-sheet-meta">
-            <p className="playground-sheet-hint">
-              Modo de destino ativo. Clique na celula inicial em que o alimentador deve aparecer.
-            </p>
-          </div>
-        ) : null}
 
         <PlaygroundGridCanvas
           page={printablePage ?? activePage}
@@ -5297,6 +5268,46 @@ export function PlaygroundWorkspace({ actor, accessToken, devRole, onSignOut }: 
           onToggleFeedColumnSort={handleToggleFeedColumnSort}
           onOpenFeedColumnFilter={openFeedColumnFilter}
         />
+
+        <footer className="playground-sheet-footer">
+          <div className="playground-page-tabs" role="tablist" aria-label="Paginas do playground">
+            {workbook.pages.map((page) => (
+              <button
+                key={page.id}
+                type="button"
+                className={`playground-page-tab ${page.id === activePage.id ? "is-active" : ""}`}
+                onClick={() => switchPage(page.id)}
+                onDoubleClick={page.id === activePage.id ? promptRenameActivePage : undefined}
+                role="tab"
+                aria-selected={page.id === activePage.id}
+                title={page.localOnly ? `${page.name} (só neste navegador)` : page.name}
+              >
+                {page.name}
+                <LocalOnlyTabBadge page={page} />
+              </button>
+            ))}
+          </div>
+          <div className="playground-page-actions">
+            <PlaygroundToolButton label="Nova pagina" onClick={addPage} disabled={workbook.pages.length >= PLAYGROUND_MAX_PAGES}>
+              <Icon name="plus" />
+            </PlaygroundToolButton>
+            <PlaygroundToolButton label="Renomear pagina" onClick={promptRenameActivePage}>
+              <Icon name="rename" />
+            </PlaygroundToolButton>
+            <PlaygroundToolButton label="Excluir pagina" onClick={removeActivePage} disabled={workbook.pages.length <= 1}>
+              <Icon name="trash" />
+            </PlaygroundToolButton>
+          </div>
+          <CloudSyncChip cloud={cloud} activePage={activePage} />
+          <div className="playground-statusbar" aria-label="Resumo da pagina">
+            <span title="Selecao">{formatSelectionAddress(selection)}</span>
+            <span title="Area usada">{pageUsedRange ? `Usada ${formatSelectionAddress(pageUsedRange)}` : "Vazia"}</span>
+            <span title="Tamanho da planilha">{toolbarGridLabel}</span>
+            {hiddenRowCount > 0 ? <span title="Linhas ocultas">{hiddenRowCount} linha(s) oculta(s)</span> : null}
+            {hiddenColumnCount > 0 ? <span title="Colunas ocultas">{hiddenColumnCount} coluna(s) oculta(s)</span> : null}
+            <span title="Atualizada">{formatRenderedAt(activePage.updatedAt)}</span>
+          </div>
+        </footer>
       </section>
 
       {pendingAreaResize && activeAreaResizePlan ? (

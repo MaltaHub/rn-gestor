@@ -839,8 +839,8 @@ export function PlaygroundGridCanvas(props: PlaygroundGridCanvasProps) {
             height: PLAYGROUND_COLUMN_HEADER_HEIGHT
           }}
         >
-          <button type="button" className="playground-header-button" data-testid="playground-select-all" onClick={props.onSelectWholeSheet} aria-label="Selecionar toda a planilha">
-            All
+          <button type="button" className="playground-header-button" data-testid="playground-select-all" onClick={props.onSelectWholeSheet} aria-label="Selecionar toda a planilha" title="Selecionar tudo">
+            <span className="playground-corner-mark" aria-hidden="true" />
           </button>
         </div>
 
@@ -1058,6 +1058,7 @@ export function PlaygroundGridCanvas(props: PlaygroundGridCanvasProps) {
           {printPageBreaks.vertical.map((offset, index) => (
             <div
               key={`print-break-v-${index}`}
+              className="playground-print-break is-vertical"
               data-testid={`playground-print-break-vertical-${index}`}
               title={`Quebra horizontal (pagina ${index + 2})`}
               style={{
@@ -1065,15 +1066,14 @@ export function PlaygroundGridCanvas(props: PlaygroundGridCanvasProps) {
                 left: PLAYGROUND_ROW_HEADER_WIDTH + offset - 1,
                 top: PLAYGROUND_COLUMN_HEADER_HEIGHT,
                 width: 0,
-                height: printPageBreaks.contentHeight,
-                borderLeft: "2px dashed rgba(220, 38, 38, 0.55)",
-                pointerEvents: "none"
+                height: printPageBreaks.contentHeight
               }}
             />
           ))}
           {printPageBreaks.horizontal.map((offset, index) => (
             <div
               key={`print-break-h-${index}`}
+              className="playground-print-break is-horizontal"
               data-testid={`playground-print-break-horizontal-${index}`}
               title={`Quebra vertical (pagina ${index + 2})`}
               style={{
@@ -1081,9 +1081,7 @@ export function PlaygroundGridCanvas(props: PlaygroundGridCanvasProps) {
                 left: PLAYGROUND_ROW_HEADER_WIDTH,
                 top: PLAYGROUND_COLUMN_HEADER_HEIGHT + offset - 1,
                 width: printPageBreaks.contentWidth,
-                height: 0,
-                borderTop: "2px dashed rgba(220, 38, 38, 0.55)",
-                pointerEvents: "none"
+                height: 0
               }}
             />
           ))}

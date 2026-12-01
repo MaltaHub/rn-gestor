@@ -1,0 +1,2159 @@
+/*
+ * Playground — planilha livre com alimentadores.
+ * Saiu do globals.css; usa os tokens de styles/tokens.css e o mesmo desenho das
+ * barras do grid (grid-command-bar.module.css). Os tokens ficam no :root porque
+ * os diálogos do playground abrem em portal, fora do .playground-shell.
+ */
+
+:root {
+  --playground-paper: #ffffff;
+  --playground-paper-soft: #f7f9fc;
+  --playground-hover: #f2f6fc;
+  --playground-line: #e6ebf2;
+  --playground-border: #d5dde9;
+  --playground-border-strong: #b9c4d4;
+  --playground-ink: var(--text, #101828);
+  --playground-ink-soft: #344054;
+  --playground-muted: var(--muted, #667085);
+  --playground-chrome-active: #e6efff;
+  --playground-chrome-active-border: #a9c5f5;
+  /* Seleção de célula fica verde-azulada para não se confundir com os blocos (azuis) dos alimentadores. */
+  --playground-accent: #0f766e;
+  --playground-accent-soft: #e7f5f1;
+  --playground-selection: rgba(15, 118, 110, 0.09);
+  --playground-selection-border: #0f766e;
+  --playground-cell-line: #edf1f6;
+  --playground-header-bg: #f7f9fc;
+  --playground-header-ink: #667085;
+  --playground-feed: #2563eb;
+}
+
+/* ---------- Casca ---------- */
+
+.playground-shell {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.playground-shell > * {
+  flex: 0 0 auto;
+}
+
+.playground-banner {
+  margin: 0;
+  padding: 8px 12px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.playground-banner.is-busy {
+  border-color: #c7dbfb;
+  background: #eff6ff;
+  color: #1e40af;
+}
+
+.playground-banner.is-error {
+  border-color: #fecdca;
+  background: #fef3f2;
+  color: #b42318;
+}
+
+.playground-banner.is-info {
+  border-color: #abefc6;
+  background: #ecfdf3;
+  color: #067647;
+}
+
+/* ---------- Barra: fórmula + faixa de ferramentas ---------- */
+
+.playground-toolbar {
+  position: relative;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--playground-line);
+  border-radius: 12px;
+  background: var(--playground-paper);
+}
+
+.playground-formula-bar {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--playground-line);
+}
+
+.playground-name-box {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  min-width: 64px;
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--playground-border);
+  border-radius: 6px;
+  background: var(--playground-paper-soft);
+  color: var(--playground-ink-soft);
+  font-size: 0.8rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+}
+
+.playground-fx {
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 0.95rem;
+  font-style: italic;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.playground-formula-field {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 120px;
+}
+
+.playground-formula-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--playground-line);
+  border-radius: 6px;
+  background: var(--playground-paper);
+  color: var(--playground-ink);
+  font: inherit;
+  font-size: 0.88rem;
+  transition: border-color 120ms ease, box-shadow 120ms ease;
+}
+
+.playground-formula-input::placeholder {
+  color: #98a2b3;
+}
+
+.playground-formula-input:hover {
+  border-color: var(--playground-border);
+}
+
+.playground-formula-input:focus {
+  outline: none;
+  border-color: var(--primary, #2563eb);
+  box-shadow: var(--focus-ring, 0 0 0 3px rgba(37, 99, 235, 0.18));
+}
+
+.playground-formula-suggestions {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 1500;
+  min-width: 260px;
+  max-width: 380px;
+  max-height: 280px;
+  overflow-y: auto;
+  padding: 4px;
+  border: 1px solid var(--playground-line);
+  border-radius: 10px;
+  background: var(--playground-paper);
+  box-shadow: var(--shadow-lg, 0 18px 42px rgba(16, 24, 40, 0.12));
+}
+
+.playground-formula-suggestion {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  padding: 7px 9px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+
+.playground-formula-suggestion:hover {
+  background: var(--playground-hover);
+}
+
+.playground-formula-suggestion strong {
+  color: var(--playground-ink);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.playground-formula-suggestion span {
+  color: var(--playground-muted);
+  font-size: 0.74rem;
+}
+
+/* Faixa de ferramentas: SEMPRE uma linha. Os grupos rolam de lado; o fim
+   (Alimentadores, Atualizar, Imprimir, problemas) fica fora da rolagem para o
+   menu de impressão não ser cortado. */
+.playground-ribbon {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 5px 8px;
+  border-radius: 0 0 12px 12px;
+  background: var(--playground-paper-soft);
+}
+
+.playground-ribbon-scroll {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: nowrap;
+  align-items: center;
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+}
+
+.playground-ribbon-end {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 4px;
+  padding-left: 8px;
+  border-left: 1px solid var(--playground-line);
+}
+
+.playground-tool-cluster {
+  display: inline-flex;
+  flex: 0 0 auto;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 2px;
+  padding: 0 8px;
+  border-right: 1px solid var(--playground-line);
+}
+
+.playground-tool-cluster:first-child {
+  padding-left: 0;
+}
+
+.playground-tool-cluster:last-child {
+  border-right: 0;
+}
+
+.playground-tool-divider {
+  flex: 0 0 auto;
+  width: 1px;
+  height: 18px;
+  margin: 0 4px;
+  background: var(--playground-line);
+}
+
+.playground-tool-button {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 32px;
+  min-width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md, 8px);
+  background: transparent;
+  color: var(--playground-ink-soft);
+  font: inherit;
+  font-size: 0.82rem;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 100ms ease, border-color 100ms ease, color 100ms ease;
+}
+
+.playground-tool-button:hover:not(:disabled),
+.playground-tool-button:focus-visible {
+  border-color: var(--playground-border);
+  background: var(--playground-hover);
+  color: var(--playground-ink);
+  outline: none;
+}
+
+.playground-tool-button:focus-visible {
+  box-shadow: var(--focus-ring, 0 0 0 3px rgba(37, 99, 235, 0.18));
+}
+
+.playground-tool-button.is-active {
+  border-color: var(--playground-chrome-active-border);
+  background: var(--playground-chrome-active);
+  color: var(--primary-strong, #1d4ed8);
+}
+
+.playground-tool-button.is-wide {
+  width: auto;
+  padding: 0 10px;
+}
+
+.playground-tool-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.38;
+}
+
+.playground-tool-label {
+  font-size: 0.82rem;
+  font-weight: 500;
+}
+
+.playground-icon-bold path {
+  stroke-width: 2.6;
+}
+
+.playground-color-swatch {
+  position: relative;
+  display: inline-flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  width: 32px;
+  height: 32px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md, 8px);
+  color: var(--playground-ink-soft);
+  cursor: pointer;
+}
+
+.playground-color-swatch:hover,
+.playground-color-swatch:focus-within {
+  border-color: var(--playground-border);
+  background: var(--playground-hover);
+}
+
+.playground-color-swatch svg {
+  width: 15px;
+  height: 15px;
+}
+
+.playground-color-swatch strong {
+  font-size: 0.92rem;
+  font-weight: 700;
+  line-height: 15px;
+}
+
+.playground-color-bar {
+  width: 16px;
+  height: 4px;
+  border-radius: 2px;
+  box-shadow: inset 0 0 0 1px rgba(16, 24, 40, 0.14);
+}
+
+.playground-color-swatch input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.playground-zoom-value {
+  flex: 0 0 auto;
+  min-width: 50px;
+  height: 28px;
+  padding: 0 6px;
+  border: 1px solid var(--playground-border);
+  border-radius: 6px;
+  background: var(--playground-paper);
+  color: var(--playground-ink-soft);
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.playground-zoom-value:hover {
+  border-color: var(--playground-border-strong);
+  color: var(--playground-ink);
+}
+
+/* Ação principal do playground. */
+.playground-feed-open {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 7px;
+  height: 32px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--radius-md, 8px);
+  background: var(--primary, #2563eb);
+  color: #ffffff;
+  font: inherit;
+  font-size: 0.84rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 120ms ease;
+}
+
+.playground-feed-open:hover {
+  background: var(--primary-strong, #1d4ed8);
+}
+
+.playground-feed-open:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring, 0 0 0 3px rgba(37, 99, 235, 0.18));
+}
+
+.playground-feed-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.24);
+  font-size: 0.72rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.playground-target-chip {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 4px 0 10px;
+  border: 1px solid rgba(15, 118, 110, 0.32);
+  border-radius: 999px;
+  background: var(--playground-accent-soft);
+  color: var(--playground-accent);
+  font-size: 0.8rem;
+  font-weight: 600;
+  white-space: nowrap;
+  animation: playground-target-in 160ms ease-out;
+}
+
+.playground-target-chip svg {
+  width: 15px;
+  height: 15px;
+}
+
+.playground-target-chip button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.playground-target-chip button:hover {
+  background: rgba(15, 118, 110, 0.14);
+}
+
+@keyframes playground-target-in {
+  from {
+    opacity: 0;
+    transform: translateY(-2px);
+  }
+}
+
+/* Menu de impressão (popover via <details>) — imprime direto em outra aba. */
+.playground-print-menu {
+  position: relative;
+  flex: 0 0 auto;
+}
+
+.playground-print-menu > summary {
+  list-style: none;
+}
+
+.playground-print-menu > summary::-webkit-details-marker {
+  display: none;
+}
+
+.playground-print-menu[open] > summary {
+  border-color: var(--playground-chrome-active-border);
+  background: var(--playground-chrome-active);
+  color: var(--primary-strong, #1d4ed8);
+}
+
+.playground-print-pop {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 264px;
+  padding: 12px;
+  border: 1px solid var(--playground-line);
+  border-radius: 12px;
+  background: var(--playground-paper);
+  box-shadow: var(--shadow-lg, 0 18px 42px rgba(16, 24, 40, 0.12));
+}
+
+.playground-print-pop-opts {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.playground-print-pop-opts label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--playground-ink);
+  font-size: 0.82rem;
+  cursor: pointer;
+}
+
+.playground-print-pop-opts input {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  accent-color: var(--primary, #2563eb);
+}
+
+.playground-print-pop-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.playground-print-pop-actions button {
+  flex: 1;
+  height: 32px;
+  padding: 0 8px;
+  border: 1px solid var(--playground-border);
+  border-radius: var(--radius-md, 8px);
+  background: var(--playground-paper);
+  color: var(--playground-ink-soft);
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.playground-print-pop-actions button:first-child {
+  border-color: transparent;
+  background: var(--primary, #2563eb);
+  color: #ffffff;
+}
+
+.playground-print-pop-actions button:first-child:hover {
+  background: var(--primary-strong, #1d4ed8);
+}
+
+.playground-print-pop-actions button:not(:first-child):hover:not(:disabled) {
+  background: var(--playground-hover);
+}
+
+.playground-print-pop-actions button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.playground-print-pop-templates {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 10px;
+  border-top: 1px solid var(--playground-line);
+}
+
+.playground-print-pop-templates-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.playground-print-pop-templates-head strong {
+  color: var(--playground-muted);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.playground-print-pop-templates-head button {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--primary-strong, #1d4ed8);
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.playground-print-pop-empty {
+  margin: 0;
+  color: var(--playground-muted);
+  font-size: 0.78rem;
+}
+
+.playground-print-pop-template {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.playground-print-pop-template-name {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 9px;
+  border: 1px solid var(--playground-line);
+  border-radius: 6px;
+  background: var(--playground-paper-soft);
+  color: var(--playground-ink);
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 500;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+.playground-print-pop-template-name:hover {
+  border-color: var(--playground-border);
+  background: var(--playground-hover);
+}
+
+.playground-print-pop-template-remove {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--danger, #b42318);
+  font-size: 1rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.playground-print-pop-template-remove:hover {
+  background: var(--surface-danger, #fff1f1);
+}
+
+/* Bolinha amarela de alerta de problemas no grid. */
+.playground-problem-flag {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 10px 0 9px;
+  border: 1px solid #fedf89;
+  border-radius: 999px;
+  background: #fffaeb;
+  color: #93370d;
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 120ms ease;
+}
+
+.playground-problem-flag:hover {
+  background: #fef0c7;
+}
+
+.playground-problem-flag:active {
+  transform: translateY(1px);
+}
+
+.playground-problem-flag-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #f79009;
+  animation: playground-problem-pulse-dot 1.6s ease-in-out infinite;
+}
+
+@keyframes playground-problem-pulse-dot {
+  0%,
+  100% {
+    box-shadow: 0 0 0 2px rgba(247, 144, 9, 0.24);
+  }
+  50% {
+    box-shadow: 0 0 0 5px rgba(247, 144, 9, 0.12);
+  }
+}
+
+.playground-problem-flag-count {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Planilha ---------- */
+
+.playground-sheet-card {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid var(--playground-line);
+  border-radius: 12px;
+  background: var(--playground-paper);
+}
+
+.playground-grid-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  background: #fbfcfe;
+}
+
+.playground-grid-scroll:focus {
+  outline: none;
+}
+
+.playground-grid-canvas {
+  position: relative;
+  min-width: 100%;
+  min-height: 100%;
+}
+
+.playground-canvas-corner,
+.playground-canvas-col-header,
+.playground-canvas-row-header,
+.playground-canvas-cell {
+  position: absolute;
+  box-sizing: border-box;
+  border-right: 1px solid var(--playground-cell-line);
+  border-bottom: 1px solid var(--playground-cell-line);
+}
+
+.playground-canvas-corner,
+.playground-canvas-col-header,
+.playground-canvas-row-header {
+  z-index: 8;
+  border-color: var(--playground-line);
+  background: var(--playground-header-bg);
+  color: var(--playground-header-ink);
+  font-size: 0.74rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.playground-canvas-corner {
+  z-index: 10;
+}
+
+.playground-canvas-row-header {
+  z-index: 7;
+}
+
+.playground-canvas-corner.is-selected,
+.playground-canvas-col-header.is-selected,
+.playground-canvas-row-header.is-selected {
+  background: var(--playground-accent-soft);
+  color: var(--playground-accent);
+}
+
+.playground-canvas-col-header.is-selected {
+  box-shadow: inset 0 -2px 0 var(--playground-accent);
+}
+
+.playground-canvas-row-header.is-selected {
+  box-shadow: inset -2px 0 0 var(--playground-accent);
+}
+
+.playground-col-header-inner,
+.playground-row-header-inner {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100%;
+}
+
+.playground-header-button {
+  position: relative;
+  width: 100%;
+  min-height: 100%;
+  padding: 0 10px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: inherit;
+  cursor: pointer;
+}
+
+.playground-canvas-corner .playground-header-button {
+  height: 100%;
+}
+
+.playground-canvas-corner .playground-header-button:hover,
+.playground-canvas-col-header .playground-header-button:hover,
+.playground-canvas-row-header .playground-header-button:hover {
+  background: rgba(16, 24, 40, 0.035);
+}
+
+/* Canto "selecionar tudo": o triângulo das planilhas. */
+.playground-corner-mark {
+  position: absolute;
+  right: 5px;
+  bottom: 5px;
+  width: 0;
+  height: 0;
+  border-bottom: 9px solid var(--playground-border-strong);
+  border-left: 9px solid transparent;
+}
+
+.playground-canvas-corner.is-selected .playground-corner-mark {
+  border-bottom-color: var(--playground-accent);
+}
+
+.playground-col-resizer,
+.playground-row-resizer {
+  position: absolute;
+  z-index: 1;
+  border: 0;
+  background: transparent;
+}
+
+.playground-col-resizer {
+  top: 0;
+  right: -5px;
+  width: 10px;
+  height: 100%;
+  cursor: col-resize;
+}
+
+.playground-row-resizer {
+  bottom: -5px;
+  left: 0;
+  width: 100%;
+  height: 10px;
+  cursor: row-resize;
+}
+
+.playground-col-resizer:hover::after,
+.playground-row-resizer:hover::after {
+  content: "";
+  position: absolute;
+  background: var(--playground-accent);
+  border-radius: 2px;
+}
+
+.playground-col-resizer:hover::after {
+  top: 6px;
+  bottom: 6px;
+  left: 4px;
+  width: 2px;
+}
+
+.playground-row-resizer:hover::after {
+  left: 6px;
+  right: 6px;
+  top: 4px;
+  height: 2px;
+}
+
+.playground-canvas-cell {
+  z-index: 1;
+  background: var(--playground-paper);
+  color: var(--playground-ink);
+  cursor: cell;
+  transition: background-color 120ms ease, box-shadow 120ms ease;
+}
+
+.playground-canvas-cell.is-feed-header-cell {
+  z-index: 2;
+}
+
+.playground-grid-canvas.is-grid-lines-hidden .playground-canvas-cell {
+  border-right-color: transparent;
+  border-bottom-color: transparent;
+}
+
+.playground-canvas-cell.is-selected {
+  background-color: var(--playground-selection);
+  box-shadow: inset 0 0 0 1px rgba(15, 118, 110, 0.2);
+}
+
+.playground-canvas-cell.is-active {
+  box-shadow: inset 0 0 0 2px var(--playground-selection-border);
+}
+
+.playground-grid-canvas.is-target-mode .playground-canvas-cell.is-targetable:hover {
+  background: rgba(15, 118, 110, 0.14);
+  box-shadow: inset 0 0 0 2px var(--playground-accent);
+}
+
+/* Células com problema (valor encoberto ou alimentadores sobrepostos): anel
+   âmbar discreto sempre visível; o problema focado pela bolinha de navegação
+   recebe um anel forte e pulsante. */
+.playground-canvas-cell.is-problem {
+  z-index: 3;
+  box-shadow: inset 0 0 0 2px rgba(220, 104, 3, 0.5);
+}
+
+.playground-canvas-cell.is-problem-active {
+  z-index: 4;
+  box-shadow: inset 0 0 0 3px #dc6803, 0 0 0 1px rgba(220, 104, 3, 0.4);
+  animation: playground-problem-pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes playground-problem-pulse {
+  0%,
+  100% {
+    box-shadow: inset 0 0 0 3px #dc6803, 0 0 0 1px rgba(220, 104, 3, 0.35);
+  }
+  50% {
+    box-shadow: inset 0 0 0 3px #f79009, 0 0 0 4px rgba(247, 144, 9, 0.26);
+  }
+}
+
+.playground-cell-value {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: 100%;
+  padding: 0 10px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  user-select: none;
+}
+
+.playground-cell-value.has-feed-column-controls {
+  padding-right: 74px;
+}
+
+.playground-cell-input {
+  width: 100%;
+  height: 100%;
+  padding: 0 10px;
+  border: 0;
+  background: var(--playground-paper);
+  color: inherit;
+  font: inherit;
+}
+
+.playground-cell-input:focus {
+  outline: 2px solid var(--playground-accent);
+  outline-offset: -2px;
+}
+
+/* Quebras de página da impressão: tracejado discreto (o vermelho competia com os dados). */
+.playground-print-break {
+  position: absolute;
+  pointer-events: none;
+}
+
+.playground-print-break.is-vertical {
+  border-left: 2px dashed rgba(102, 112, 133, 0.42);
+}
+
+.playground-print-break.is-horizontal {
+  border-top: 2px dashed rgba(102, 112, 133, 0.42);
+}
+
+/* Rodapé estilo planilha: abas das páginas | ações da página | nuvem | resumo. */
+.playground-sheet-footer {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  min-height: 38px;
+  padding: 3px 8px;
+  border-top: 1px solid var(--playground-line);
+  background: var(--playground-paper-soft);
+}
+
+.playground-page-tabs {
+  display: flex;
+  flex: 0 1 auto;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.playground-page-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.playground-page-tab {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  max-width: 180px;
+  height: 28px;
+  padding: 0 12px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--playground-muted);
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+.playground-page-tab:hover {
+  background: var(--playground-hover);
+  color: var(--playground-ink);
+}
+
+.playground-page-tab.is-active {
+  border-color: var(--playground-line);
+  background: var(--playground-paper);
+  color: var(--playground-ink);
+  font-weight: 600;
+  box-shadow: inset 0 -2px 0 var(--playground-accent), var(--shadow-xs, 0 1px 2px rgba(16, 24, 40, 0.05));
+}
+
+.playground-page-actions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 1px;
+  padding-left: 4px;
+  border-left: 1px solid var(--playground-line);
+}
+
+.playground-page-actions .playground-tool-button {
+  width: 28px;
+  min-width: 28px;
+  height: 28px;
+}
+
+.playground-page-actions .playground-tool-button svg {
+  width: 15px;
+  height: 15px;
+}
+
+.playground-sheet-footer [data-testid="playground-cloud-status"] {
+  flex: 0 0 auto;
+  margin-left: auto;
+}
+
+.playground-statusbar {
+  display: flex;
+  flex: 0 1 auto;
+  flex-wrap: nowrap;
+  align-items: center;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--playground-muted);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.playground-statusbar span {
+  flex: 0 0 auto;
+  padding: 0 8px;
+  border-left: 1px solid var(--playground-line);
+}
+
+/* ---------- Blocos dos alimentadores (sobre o grid) ---------- */
+
+.playground-feed-block-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 12;
+  pointer-events: none;
+}
+
+.playground-feed-block {
+  position: absolute;
+  pointer-events: none;
+  border: 1px solid rgba(37, 99, 235, 0.3);
+  border-radius: 6px;
+  background: transparent;
+  transition: box-shadow 120ms ease, border-color 120ms ease;
+  will-change: transform;
+}
+
+.playground-feed-block-fragment {
+  border-color: rgba(15, 118, 110, 0.34);
+}
+
+.playground-feed-block.is-hovered {
+  border-color: rgba(37, 99, 235, 0.55);
+}
+
+.playground-feed-block.is-free {
+  border-color: rgba(15, 118, 110, 0.64);
+  box-shadow: 0 16px 32px rgba(15, 118, 110, 0.16);
+}
+
+.playground-feed-block.is-snapped {
+  border-color: rgba(37, 99, 235, 0.72);
+  box-shadow: 0 16px 32px rgba(37, 99, 235, 0.18);
+}
+
+.playground-feed-block.is-blocked {
+  border-color: rgba(180, 35, 24, 0.72);
+  box-shadow: 0 16px 32px rgba(180, 35, 24, 0.16);
+}
+
+.playground-feed-block-header {
+  pointer-events: none;
+  position: absolute;
+  top: calc(-1 * var(--feed-header-height, 32px));
+  left: -1px;
+  right: -1px;
+  z-index: 14;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: var(--feed-header-height, 32px);
+  padding: 4px 6px 4px 9px;
+  border: 1px solid rgba(37, 99, 235, 0.28);
+  border-bottom: 0;
+  border-radius: 8px 8px 0 0;
+  background: var(--playground-paper);
+  box-shadow: 0 -4px 12px rgba(16, 24, 40, 0.05);
+  opacity: 0;
+  transform: translateY(4px);
+  transition: opacity 120ms ease, transform 120ms ease;
+}
+
+/* Enquanto o header está escondido (alimentador sem hover) nem ele nem seus
+   filhos capturam o mouse — senão os elementos do header, que ficam na linha
+   ACIMA da área, disparavam o hover e o header aparecia "uma linha antes".
+   Só liberamos os eventos quando o bloco está hovered/focado (regra abaixo). */
+.playground-feed-block-header > * {
+  pointer-events: none;
+}
+
+.playground-feed-block.is-hovered .playground-feed-block-header > *,
+.playground-feed-block:focus-within .playground-feed-block-header > * {
+  pointer-events: auto;
+}
+
+.playground-feed-block-header.is-pinned {
+  border-bottom: 1px solid rgba(37, 99, 235, 0.18);
+  border-radius: 8px;
+  box-shadow: var(--shadow, 0 8px 24px rgba(16, 24, 40, 0.08));
+}
+
+.playground-feed-block.is-hovered .playground-feed-block-header,
+.playground-feed-block:focus-within .playground-feed-block-header {
+  opacity: 1;
+  transform: translateY(0);
+  /* Com o header visível ele captura eventos para o mouse poder ficar sobre
+     ele após sair da área do alimentador sem o header sumir. */
+  pointer-events: auto;
+}
+
+.playground-feed-block-main {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.playground-feed-block-title {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.playground-feed-block-title:active {
+  cursor: grabbing;
+}
+
+.playground-feed-block-title strong {
+  max-width: 200px;
+  overflow: hidden;
+  color: #1e40af;
+  font-size: 0.78rem;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.playground-feed-block-status {
+  flex: 0 0 auto;
+  color: var(--playground-muted);
+  font-size: 0.7rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.playground-feed-block-filter {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 5px;
+  border: 1px solid rgba(37, 99, 235, 0.22);
+  border-radius: 6px;
+  background: #eff6ff;
+  color: #1d4ed8;
+  font-size: 0.64rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.playground-feed-block-filter svg {
+  width: 12px;
+  height: 12px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.playground-feed-header-pager {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 24px;
+  padding: 2px;
+  border: 1px solid var(--playground-line);
+  border-radius: 6px;
+  background: var(--playground-paper-soft);
+}
+
+.playground-feed-header-pager button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 18px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--playground-ink-soft);
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.playground-feed-header-pager button:hover:not(:disabled) {
+  background: var(--playground-chrome-active);
+  color: var(--primary-strong, #1d4ed8);
+}
+
+.playground-feed-header-pager button:disabled {
+  color: #98a2b3;
+  cursor: not-allowed;
+}
+
+.playground-feed-header-pager input {
+  width: 42px;
+  height: 18px;
+  border: 0;
+  border-radius: 4px;
+  background: var(--playground-paper);
+  color: var(--playground-ink);
+  font-size: 0.68rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.playground-feed-header-pager input:focus {
+  outline: 2px solid rgba(37, 99, 235, 0.25);
+  outline-offset: 0;
+}
+
+.playground-feed-block-menu {
+  position: relative;
+}
+
+.playground-feed-block-menu summary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  color: var(--playground-ink-soft);
+  list-style: none;
+  cursor: pointer;
+}
+
+.playground-feed-block-menu summary:hover,
+.playground-feed-block-menu[open] summary {
+  background: var(--playground-hover);
+}
+
+.playground-feed-block-menu summary::-webkit-details-marker {
+  display: none;
+}
+
+.playground-feed-block-menu-panel {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 20;
+  display: grid;
+  min-width: 150px;
+  padding: 4px;
+  border: 1px solid var(--playground-line);
+  border-radius: 10px;
+  background: var(--playground-paper);
+  box-shadow: var(--shadow-lg, 0 18px 42px rgba(16, 24, 40, 0.12));
+}
+
+.playground-feed-block-menu-panel button {
+  min-height: 30px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--playground-ink);
+  font: inherit;
+  font-size: 0.8rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.playground-feed-block-menu-panel button:hover {
+  background: var(--playground-hover);
+}
+
+.playground-feed-block-state {
+  pointer-events: none;
+  min-height: 72px;
+  padding: 16px;
+  color: var(--playground-muted);
+  font-size: 0.82rem;
+  font-weight: 500;
+}
+
+/* Controles por coluna no cabeçalho do alimentador (ordenar/filtrar). */
+.playground-feed-column-controls {
+  position: absolute;
+  top: 50%;
+  right: 4px;
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(-50%);
+  transition: opacity 120ms ease;
+}
+
+.playground-canvas-cell.is-feed-header-cell:hover .playground-feed-column-controls,
+.playground-canvas-cell.is-feed-header-cell:focus-within .playground-feed-column-controls {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.playground-feed-column-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid var(--playground-border);
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.95);
+  color: var(--playground-ink-soft);
+  font-size: 0.56rem;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.playground-feed-column-btn:hover {
+  border-color: var(--playground-chrome-active-border);
+  color: #1d4ed8;
+}
+
+.playground-feed-column-btn.is-active {
+  border-color: var(--playground-chrome-active-border);
+  background: var(--playground-chrome-active);
+  color: #1d4ed8;
+}
+
+.playground-feed-column-btn svg {
+  width: 12px;
+  height: 12px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.playground-feed-sort-pill,
+.playground-feed-relation-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 15px;
+  border-radius: 999px;
+  font-size: 0.55rem;
+  font-weight: 700;
+}
+
+.playground-feed-sort-pill {
+  min-width: 15px;
+  background: #dbeafe;
+  color: #1d4ed8;
+}
+
+.playground-feed-relation-pill {
+  min-width: 18px;
+  background: #dcfae6;
+  color: #067647;
+}
+
+/* Prévia do redimensionamento da área de um alimentador. */
+.playground-area-resize-preview {
+  position: absolute;
+  z-index: 4;
+  box-sizing: border-box;
+  pointer-events: none;
+  border: 2px dashed rgba(37, 99, 235, 0.75);
+  border-radius: 4px;
+  background: repeating-linear-gradient(
+    135deg,
+    rgba(37, 99, 235, 0.07) 0,
+    rgba(37, 99, 235, 0.07) 8px,
+    rgba(255, 255, 255, 0.04) 8px,
+    rgba(255, 255, 255, 0.04) 16px
+  );
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.72), 0 10px 24px rgba(37, 99, 235, 0.14);
+}
+
+.playground-area-resize-preview.is-fixed {
+  border-color: rgba(102, 112, 133, 0.75);
+  background: repeating-linear-gradient(
+    135deg,
+    rgba(102, 112, 133, 0.07) 0,
+    rgba(102, 112, 133, 0.07) 8px,
+    rgba(255, 255, 255, 0.04) 8px,
+    rgba(255, 255, 255, 0.04) 16px
+  );
+}
+
+.playground-area-resize-preview.is-blocked {
+  border-color: rgba(180, 35, 24, 0.75);
+}
+
+.playground-area-resize-preview span {
+  position: absolute;
+  right: 5px;
+  bottom: 5px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.95);
+  color: #1d4ed8;
+  font-size: 0.68rem;
+  font-weight: 700;
+  box-shadow: var(--shadow-xs, 0 1px 2px rgba(16, 24, 40, 0.05));
+}
+
+.playground-area-resize-summary {
+  display: grid;
+  gap: 3px;
+  padding: 10px 12px;
+  border: 1px solid #c7dbfb;
+  border-radius: 8px;
+  background: #f5f9ff;
+}
+
+.playground-area-resize-summary span,
+.playground-area-resize-summary small,
+.playground-area-resize-note,
+.playground-area-resize-conflicts p {
+  margin: 0;
+  color: var(--playground-muted);
+  font-size: 0.8rem;
+}
+
+.playground-area-resize-summary strong {
+  color: #1d4ed8;
+  font-size: 1rem;
+}
+
+.playground-area-resize-mode {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.playground-area-resize-mode button {
+  min-height: 34px;
+  border: 1px solid var(--playground-border);
+  border-radius: var(--radius-md, 8px);
+  background: var(--playground-paper);
+  color: var(--playground-ink);
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.playground-area-resize-mode button.is-active {
+  border-color: var(--playground-chrome-active-border);
+  background: var(--playground-chrome-active);
+  color: #1d4ed8;
+}
+
+.playground-area-resize-conflicts {
+  display: grid;
+  gap: 4px;
+  padding: 10px 12px;
+  border: 1px solid #fecdca;
+  border-radius: 8px;
+  background: #fef3f2;
+}
+
+/* ---------- Diálogos do playground ---------- */
+
+.playground-empty-copy {
+  margin: 0;
+  color: var(--playground-muted);
+}
+
+.playground-toolbar-chip {
+  display: grid;
+  gap: 2px;
+  min-width: 112px;
+  padding: 8px 10px;
+  border: 1px solid var(--playground-line);
+  border-radius: 10px;
+  background: var(--playground-paper);
+}
+
+.playground-toolbar-chip span {
+  color: var(--playground-muted);
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.playground-toolbar-chip strong {
+  color: var(--playground-ink);
+  font-size: 0.85rem;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.playground-toolbar-chip-soft {
+  align-content: center;
+  min-height: 100%;
+  background: var(--playground-paper-soft);
+}
+
+/* Filtro aninhado (cross-tabela) dentro do popover de filtro do feed. */
+.playground-feed-nested-filter {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 6px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--playground-line);
+}
+
+.playground-feed-nested-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.playground-feed-nested-form select,
+.playground-feed-nested-form input {
+  flex: 1 1 96px;
+  min-width: 0;
+}
+
+.playground-feed-nested-builder {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.playground-feed-nested-builder .playground-feed-nested-form {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.playground-feed-nested-chip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: var(--surface-tonal, #eaf1ff);
+  color: #1d4ed8;
+  font-size: 0.76rem;
+}
+
+.playground-feed-nested-chip span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.playground-feed-nested-chip button {
+  border: 0;
+  background: transparent;
+  color: #1d4ed8;
+  font-size: 1rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.playground-feed-action-popover {
+  padding: 6px;
+}
+
+.playground-feed-action-popover button {
+  text-align: left;
+}
+
+/* Diálogo de fragmentos: cabeçalho | corpo (rola) | rodapé fixo. O corpo é uma
+   coluna flex em que SÓ a lista de valores estica/encolhe, com altura mínima
+   garantida — antes o corpo era grid e a lista (scroll container, min-height 0)
+   era espremida até sumir quando as outras seções cresciam. */
+.playground-fragment-dialog {
+  width: min(600px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+
+.playground-fragment-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.playground-fragment-hint {
+  color: var(--playground-muted);
+  font-size: 0.8rem;
+}
+
+.playground-fragment-group-results {
+  min-height: 34px;
+  padding: 0 12px;
+  border: 1px dashed rgba(37, 99, 235, 0.42);
+  border-radius: var(--radius-md, 8px);
+  background: #f5f9ff;
+  color: #1d4ed8;
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.playground-fragment-group-results:hover {
+  background: #e8f0ff;
+}
+
+.playground-fragment-list-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 10px;
+  color: var(--playground-muted);
+  font-size: 0.8rem;
+}
+
+.playground-fragment-list-head strong {
+  color: var(--playground-ink);
+}
+
+.playground-fragment-list-head .sheet-filter-clear-btn {
+  min-height: 26px;
+  padding: 0 8px;
+  font-size: 0.74rem;
+}
+
+.playground-fragment-grouping {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+}
+
+.playground-fragment-grouping input[type="text"],
+.playground-fragment-picker select,
+.playground-fragment-picker input {
+  min-height: 34px;
+  padding: 0 10px;
+  border: 1px solid var(--playground-border);
+  border-radius: var(--radius-md, 8px);
+  background: var(--playground-paper);
+  color: var(--playground-ink);
+  font: inherit;
+}
+
+.playground-fragment-grouping input[type="text"] {
+  flex: 1 1 180px;
+  min-height: 32px;
+}
+
+.playground-fragment-grouping input[type="text"]:focus,
+.playground-fragment-picker select:focus,
+.playground-fragment-picker input:focus {
+  outline: none;
+  border-color: var(--primary, #2563eb);
+  box-shadow: var(--focus-ring, 0 0 0 3px rgba(37, 99, 235, 0.18));
+}
+
+.playground-fragment-footer {
+  padding: 12px 16px;
+  border-top: 1px solid var(--playground-line);
+  background: var(--form-surface, #ffffff);
+}
+
+.playground-fragment-picker {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 10px;
+}
+
+.playground-fragment-picker label {
+  display: grid;
+  gap: 5px;
+  color: var(--playground-muted);
+  font-size: 0.74rem;
+  font-weight: 600;
+}
+
+.playground-fragment-picker .playground-fragment-picker-wide {
+  grid-column: 1 / -1;
+}
+
+.playground-fragment-options {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  /* Área de lista: não encolhe até o conteúdo dentro do diálogo padrão. */
+  min-height: min(220px, 40dvh);
+  overflow: auto;
+  padding: 4px;
+  border: 1px solid var(--playground-border);
+  border-radius: var(--radius-md, 8px);
+  background: var(--playground-paper);
+}
+
+/* Prévia do modo "Por nome": lista só-leitura do que a regra cobre hoje. */
+.playground-fragment-options.is-preview {
+  background: var(--playground-paper-soft);
+}
+
+.playground-fragment-options p {
+  margin: 0;
+  padding: 8px;
+  color: var(--playground-muted);
+  font-size: 0.82rem;
+}
+
+.playground-fragment-preview-item > span:first-child {
+  color: #067647;
+  font-weight: 700;
+}
+
+.playground-fragment-owner {
+  color: #1d4ed8;
+}
+
+.playground-print-dialog {
+  width: min(1040px, calc(100vw - 24px));
+}
+
+/* Central de alimentadores: árvore à esquerda (estilo Explorer) + detalhe. */
+.playground-feed-hub-dialog {
+  display: flex;
+  flex-direction: column;
+  width: min(1100px, 96vw);
+  height: min(86dvh, 720px);
+  max-height: min(86dvh, 720px);
+  overflow: hidden;
+}
+
+.playground-feed-hub-dialog .sheet-dialog-actions {
+  flex-shrink: 0;
+}
+
+.playground-feed-hub-dialog .playground-empty-copy {
+  margin: 18px auto;
+  color: var(--playground-muted);
+  text-align: center;
+}
+
+.playground-feed-hub {
+  display: grid;
+  flex: 1 1 auto;
+  grid-template-columns: minmax(220px, 260px) minmax(0, 1fr);
+  gap: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.playground-feed-hub-sidebar {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  border-right: 1px solid var(--playground-line);
+  background: var(--playground-paper-soft);
+}
+
+.playground-feed-hub-sidebar-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--playground-line);
+  background: var(--playground-paper);
+}
+
+.playground-feed-hub-sidebar-head strong {
+  color: var(--playground-muted);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.playground-feed-hub-tree {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  padding: 6px 6px 8px;
+}
+
+.playground-feed-tree-node,
+.playground-feed-tree-children {
+  display: block;
+}
+
+.playground-feed-tree-row-wrapper {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.playground-feed-tree-row-wrapper .playground-feed-tree-row {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.playground-feed-tree-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  min-height: 30px;
+  padding: 3px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--playground-ink);
+  font: inherit;
+  font-size: 0.84rem;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 90ms ease, color 90ms ease;
+}
+
+.playground-feed-tree-row:hover {
+  background: var(--playground-hover);
+}
+
+.playground-feed-tree-row.is-active {
+  background: var(--playground-chrome-active);
+  color: var(--playground-ink);
+  font-weight: 600;
+}
+
+.playground-feed-tree-row.is-feed svg {
+  flex-shrink: 0;
+  color: #dc6803;
+}
+
+.playground-feed-tree-row.is-fragment {
+  padding-left: 24px;
+  font-size: 0.82rem;
+}
+
+.playground-feed-tree-row.is-fragment svg {
+  flex-shrink: 0;
+  color: #1d4ed8;
+}
+
+.playground-feed-tree-row.is-hidden {
+  font-style: italic;
+  opacity: 0.55;
+}
+
+.playground-feed-tree-row-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.playground-feed-tree-row-tag {
+  margin-left: 4px;
+  color: var(--playground-muted);
+  font-size: 0.78em;
+  font-weight: 500;
+}
+
+.playground-feed-tree-row-action {
+  flex: 0 0 auto;
+  min-height: 24px;
+  padding: 0 8px;
+  border: 1px solid var(--playground-border);
+  border-radius: 6px;
+  background: var(--playground-paper);
+  color: #1d4ed8;
+  font: inherit;
+  font-size: 0.78rem;
+  cursor: pointer;
+}
+
+.playground-feed-tree-row-action:hover {
+  border-color: var(--playground-chrome-active-border);
+  background: var(--playground-chrome-active);
+}
+
+/* Botão "+" de ações do alimentador no configurador. */
+.playground-feed-tree-row-add {
+  padding: 0 8px;
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.playground-feed-hub-detail {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--playground-paper);
+}
+
+.playground-feed-hub-panel {
+  display: grid;
+  flex: 1 1 auto;
+  gap: 10px;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  padding: 12px 16px;
+}
+
+.playground-feed-hub-subsection {
+  margin: 0;
+}
+
+.playground-feed-hub-card {
+  display: grid;
+  gap: 3px;
+  width: 100%;
+  padding: 9px 10px;
+  border: 1px solid var(--playground-line);
+  border-radius: var(--radius-md, 8px);
+  background: var(--playground-paper);
+  color: var(--playground-ink);
+  text-align: left;
+  cursor: pointer;
+}
+
+.playground-feed-hub-card:hover,
+.playground-feed-hub-card.is-active {
+  border-color: var(--playground-chrome-active-border);
+  background: #f5f9ff;
+}
+
+.playground-feed-hub-card strong,
+.playground-feed-hub-card span,
+.playground-feed-hub-card small,
+.playground-feed-hub-card em {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.playground-feed-hub-card strong {
+  font-size: 0.84rem;
+}
+
+.playground-feed-hub-card span,
+.playground-feed-hub-card small,
+.playground-feed-hub-card em {
+  color: var(--playground-muted);
+  font-size: 0.74rem;
+  font-style: normal;
+  font-weight: 500;
+}
+
+.playground-feed-render-section {
+  border-style: dashed;
+  background: var(--playground-paper-soft);
+}
+
+.playground-feed-render-grid {
+  display: grid;
+  grid-template-columns: minmax(160px, 220px) minmax(180px, 1fr) auto;
+  align-items: end;
+  gap: 10px;
+}
+
+.playground-feed-render-toggle {
+  align-items: center;
+  min-height: 38px;
+  padding: 8px 10px;
+  border: 1px solid var(--playground-border);
+  border-radius: var(--radius-md, 8px);
+  background: var(--playground-paper);
+}
+
+.playground-feed-render-preview {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-height: 38px;
+  padding: 0 8px;
+  border: 1px solid var(--playground-line);
+  border-radius: var(--radius-md, 8px);
+  background: var(--playground-paper-soft);
+}
+
+.playground-feed-render-preview button,
+.playground-feed-render-preview span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  height: 22px;
+  border: 0;
+  border-radius: 5px;
+  background: var(--playground-paper);
+  color: var(--playground-ink-soft);
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.playground-feed-render-preview span {
+  min-width: 42px;
+  color: var(--playground-ink);
+}
+
+/* ---------- Responsivo ---------- */
+
+@media (max-width: 820px) {
+  .playground-feed-render-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 760px) {
+  .playground-shell {
+    gap: 6px;
+  }
+
+  .playground-feed-hub-dialog {
+    height: 96dvh;
+    max-height: 96dvh;
+  }
+
+  .playground-feed-hub {
+    grid-template-columns: 1fr;
+  }
+
+  .playground-feed-hub-sidebar {
+    max-height: 220px;
+    border-right: 0;
+    border-bottom: 1px solid var(--playground-line);
+  }
+
+  /* No celular a faixa fica só com ícones e o resumo sai do rodapé. */
+  .playground-ribbon .playground-tool-label,
+  .playground-statusbar {
+    display: none;
+  }
+
+  .playground-feed-open {
+    padding: 0 10px;
+  }
+
+  .playground-target-chip {
+    max-width: 160px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+@media (max-width: 520px) {
+  .playground-fragment-picker {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .playground-name-box {
+    min-width: 48px;
+    padding: 0 6px;
+  }
+}
+
+@media (hover: none), (pointer: coarse) {
+  .playground-feed-block-header {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  .playground-feed-block-title strong {
+    max-width: 128px;
+  }
+}

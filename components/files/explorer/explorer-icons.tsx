@@ -49,7 +49,24 @@ const PATHS = {
   columnsOff: "M4 5h16v14H4zM10 5v14M16 5v14M3 3l18 18",
   folder: "M3 7.5A1.5 1.5 0 0 1 4.5 6h4l1.5 2h9a1.5 1.5 0 0 1 1.5 1.5V18a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 18z",
   tag: "M3 12V4h8l10 10-8 8zM7.5 7.5h.01",
-  undo: "M9 14L4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3"
+  undo: "M9 14L4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3",
+  minus: "M5 12h14",
+  copy: "M9 9h10v10H9zM5 15V5h10",
+  bold: "M7 5h6a3.5 3.5 0 0 1 0 7H7zM7 12h7a3.5 3.5 0 0 1 0 7H7z",
+  droplet: "M12 3.5s6 6.2 6 10.5a6 6 0 0 1-12 0c0-4.3 6-10.5 6-10.5z",
+  dropletOff: "M12 3.5s6 6.2 6 10.5a6 6 0 0 1-12 0c0-4.3 6-10.5 6-10.5zM4 4l16 16",
+  roller: "M4 4h13v5H4zM17 6.5h3V12h-8v3M11 15h2v6h-2z",
+  eraser: "M8 20h12M5.4 14.6l8.2-8.2a2 2 0 0 1 2.8 0l2.2 2.2a2 2 0 0 1 0 2.8L11 19H8.4zM9.5 10.5l4 4",
+  columnFormat: "M4 5h9v14H4zM9 5v14M16 5h4v4h-4zM18 9v10",
+  columnFormatOff: "M4 5h9v14H4zM9 5v14M16 9l5 5M21 9l-5 5",
+  rowsAdd: "M4 5h16M4 10h16M4 15h7M17 13v6M14 16h6",
+  rowsRemove: "M4 5h16M4 10h16M4 15h7M14 16h6",
+  colsAdd: "M5 4v16M10 4v16M15 4v7M18 14v6M15 17h6",
+  colsRemove: "M5 4v16M10 4v16M15 4v7M15 17h6",
+  gridLines: "M4 4h16v16H4zM4 9.3h16M4 14.6h16M9.3 4v16M14.6 4v16",
+  stripes: "M4 5h16v4H4zM4 15h16v4H4z",
+  database: "M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3zM4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3",
+  target: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 12h.01"
 } as const;
 
 export type ExplorerIconName = keyof typeof PATHS;

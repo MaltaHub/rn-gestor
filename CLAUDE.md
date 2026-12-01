@@ -75,7 +75,7 @@ import { apiFetch } from "@/lib/api/http-client";
 
 ## Gotchas
 
-1. **Monólitos.** `HolisticSheet` (~8k linhas), `PlaygroundWorkspace` (~7k), `globals.css` (~11k).
+1. **Monólitos.** `HolisticSheet` (~8k linhas), `PlaygroundWorkspace` (~7k), `globals.css` (~6k; o CSS do playground já saiu para `styles/playground.css`).
    Partes já extraídas — mantenha assim: explorer em `components/files/explorer/**`, chrome do grid em
    `components/ui-grid/{grid-command-bar,tables-drawer}.tsx` (barra 1 = tabela/registros; barra 2 =
    `GridToolsBar`, a visão do grid), diálogos/listas em `components/ui/dialog`, layout em `AppFrame`.
