@@ -14,6 +14,9 @@ export type LookupsPayload = {
   canais_cliente: LookupItem[];
   // Situacao do CRLV (documentos.estado_transferencia): AGUARDANDO | BRANCO | VIRADO.
   estados_transferencia: LookupItem[];
+  // documentos.envelope e documentos.origem (opções do form vêm do banco).
+  estados_envelope: LookupItem[];
+  origens_veiculo: LookupItem[];
   // Lista de usuarios aprovados com auth_user_id, usada para seletor de
   // vendedor no dialog de venda. code = auth_user_id, name = nome.
   usuarios: LookupItem[];
@@ -28,5 +31,7 @@ export const EMPTY_LOOKUPS: LookupsPayload = {
   vehicle_states: [],
   canais_cliente: [],
   estados_transferencia: [],
+  estados_envelope: [],
+  origens_veiculo: [],
   usuarios: []
 };

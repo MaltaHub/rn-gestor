@@ -150,6 +150,7 @@ import {
   buildRelationDisplayLookup,
   buildColumnFilterOptions,
   collectRequiredRelationTables,
+  DEFAULT_RELATION_DISPLAY_COLUMN,
   compareRepeatedVehicleReferencePriority,
   getDateSelectionBounds,
   RELATION_BY_SHEET_COLUMN,
@@ -158,6 +159,7 @@ import {
   toFilterSelectionLabel,
   withDefaultRelationDisplay
 } from "@/components/ui-grid/core/grid-rules";
+import { isNullableColumn } from "@/components/ui-grid/core/relations";
 import {
   describeForeignColumn,
   foreignAnchorColumn,
@@ -1038,20 +1040,10 @@ export function HolisticSheet({
         { value: "consorcio", label: "Consorcio" }
       ],
       canal_cliente: lookups.canais_cliente.map((item) => ({ value: item.code, label: item.name })),
-      // documentos.envelope: controle manual do estado do envelope.
-      envelope: [
-        { value: "BRANCO", label: "Em branco" },
-        { value: "ABERTO", label: "Aberto" },
-        { value: "PRONTO", label: "Pronto" },
-        { value: "FECHANDO", label: "Fechando" },
-        { value: "FECHADO", label: "Fechado" },
-        { value: "AUSENTE", label: "Ausente" }
-      ],
-      // carros.origem: origem do veiculo na entrada.
-      origem: [
-        { value: "TROCA", label: "Troca" },
-        { value: "COMPRA", label: "Compra" }
-      ],
+      // documentos.envelope / documentos.origem: opções do banco (public.lookups) —
+      // opção nova cadastrada lá aparece aqui sem mexer no código.
+      envelope: (lookups.estados_envelope ?? []).map((item) => ({ value: item.code, label: item.name })),
+      origem: (lookups.origens_veiculo ?? []).map((item) => ({ value: item.code, label: item.name })),
       // documentos.estado_transferencia = situação do CRLV (AGUARDANDO | BRANCO | VIRADO).
       // `?? []` defende contra payload parcial (ex.: resposta cacheada antiga).
       estado_transferencia: (lookups.estados_transferencia ?? []).map((item) => ({ value: item.code, label: item.name })),
@@ -1070,19 +1062,38 @@ export function HolisticSheet({
         continue;
       }
 
-      const displayColumn = targetPayload.header.find((headerCol) => {
+      const firstReadable = targetPayload.header.find((headerCol) => {
         if (headerCol === relation.keyColumn) return false;
         if (headerCol === "created_at" || headerCol === "updated_at") return false;
         if (headerCol.endsWith("_id")) return false;
         return true;
       }) ?? relation.keyColumn;
+      // Mesmo rótulo do grid (ex.: venda = comprador); sem ele, a 1ª coluna legível
+      // (em vendas era o estágio: "aberto · 928471d4" não identificava nada).
+      const preferred = DEFAULT_RELATION_DISPLAY_COLUMN[relation.table];
+      const displayColumn = preferred && targetPayload.header.includes(preferred) ? preferred : firstReadable;
+
+      // Venda (ex.: venda de origem da troca): placa do carro vendido · comprador · data.
+      const placaDoCarro =
+        relation.table === "vendas"
+          ? new Map((relationCache.carros?.rows ?? []).map((carro) => [String(carro.id), String(carro.placa ?? "")]))
+          : null;
 
       options[column] = (targetPayload.rows ?? [])
         .filter((row) => row[relation.keyColumn] != null)
-        .map((row) => ({
-          value: String(row[relation.keyColumn]),
-          label: toDisplay(row[displayColumn], displayColumn)
-        }));
+        .map((row) => {
+          if (placaDoCarro) {
+            const dia = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(row.data_venda ?? ""));
+            const partes = [placaDoCarro.get(String(row.carro_id)), toDisplay(row.comprador_nome, "comprador_nome"), dia ? `${dia[3]}/${dia[2]}/${dia[1]}` : ""];
+            const texto = partes.filter((parte) => parte && parte.trim()).join(" · ");
+            if (texto) return { value: String(row[relation.keyColumn]), label: texto };
+          }
+          const label = toDisplay(row[displayColumn], displayColumn);
+          return {
+            value: String(row[relation.keyColumn]),
+            label: label && label !== "—" ? label : toDisplay(row[firstReadable], firstReadable)
+          };
+        });
     }
 
     return options;
@@ -2166,6 +2177,19 @@ export function HolisticSheet({
     const label = humanizeColumn(column);
     const inputId = `sheet-form-${activeSheet.key}-${column}`;
     const setValue = (value: string) => setFormValues((prev) => ({ ...prev, [column]: value }));
+    // Listas sem opção vazia não deixavam esvaziar o campo (titular, venda de origem, envelope…)
+    // e, vazias, o navegador mostrava a 1ª opção como se estivesse escolhida.
+    const aceitaVazio = isNullableColumn(activeSheet.key, column);
+    const emptyOption = (count: number) =>
+      aceitaVazio ? (
+        <option value="">— vazio —</option>
+      ) : count === 0 ? (
+        <option value="">Sem opções</option>
+      ) : !formValues[column] ? (
+        <option value="" disabled>
+          Escolha…
+        </option>
+      ) : null;
 
     async function openPriceContextPreview() {
       if (!isPriceColumn || formMode !== "update" || !editingRowId) return;
@@ -2299,7 +2323,7 @@ export function HolisticSheet({
       control = (
         <div className={formStyles.inline}>
           <select id={inputId} value={formValues[column] ?? ""} onChange={(event) => setValue(event.target.value)} data-testid={`form-field-${column}`}>
-            {relationOptions.length === 0 ? <option value="">Sem opções</option> : null}
+            {emptyOption(relationOptions.length)}
             {relationOptions.map((option) => (
               <option key={`${column}-${option.value}`} value={option.value}>
                 {option.label}
@@ -2333,7 +2357,7 @@ export function HolisticSheet({
     } else if (fieldKind === "lookup") {
       control = (
         <select id={inputId} value={formValues[column] ?? ""} onChange={(event) => setValue(event.target.value)} data-testid={`form-field-${column}`}>
-          {lookupOptions.length === 0 ? <option value="">Sem opções</option> : null}
+          {emptyOption(lookupOptions.length)}
           {lookupOptions.map((option) => (
             <option key={`${column}-${option.value}`} value={option.value}>
               {option.label}

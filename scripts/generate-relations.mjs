@@ -99,8 +99,21 @@ function topLevelTables(block) {
 
 const relations = {};
 const skipped = [];
+// Colunas que aceitam vazio (`coluna: tipo | null` no Row): o form oferece "vazio" só nelas.
+const nullable = {};
 
 for (const table of topLevelTables(tablesBlock)) {
+  const rowMatch = table.body.match(/Row:\s*\{/);
+  if (rowMatch && GRID_TABLES.has(table.name)) {
+    const rowOpen = rowMatch.index + rowMatch[0].length - 1;
+    const rowText = table.body.slice(rowOpen + 1, matchClose(table.body, rowOpen, "{", "}"));
+    const columns = Array.from(rowText.matchAll(/^\s*([a-zA-Z0-9_]+):\s*(.+)$/gm))
+      .filter((entry) => /\|\s*null\s*$/.test(entry[2].trim()))
+      .map((entry) => entry[1])
+      .sort();
+    if (columns.length > 0) nullable[table.name] = columns;
+  }
+
   const relIdx = table.body.indexOf("Relationships:");
   if (relIdx === -1) continue;
   const bracketOpen = table.body.indexOf("[", relIdx);
@@ -157,6 +170,14 @@ export type GeneratedRelationRef = { table: SheetKey; keyColumn: string };
  */
 export const GENERATED_RELATION_BY_SHEET_COLUMN: Partial<Record<SheetKey, Record<string, GeneratedRelationRef>>> = {
 ${bodyLines.join(",\n")}
+};
+
+/** Colunas que aceitam vazio (NULL) no banco, por tabela do grid: só nelas o form oferece "vazio". */
+export const GENERATED_NULLABLE_COLUMNS_BY_SHEET: Partial<Record<SheetKey, readonly string[]>> = {
+${Object.keys(nullable)
+  .sort()
+  .map((table) => `  ${JSON.stringify(table)}: [${nullable[table].map((column) => JSON.stringify(column)).join(", ")}]`)
+  .join(",\n")}
 };
 `;
 

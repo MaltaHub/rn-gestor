@@ -48,6 +48,7 @@ Supabase com `service_role`. Deploy na Vercel a cada push na `main`.
 | Auditoria (motivo da gravação) | `describeAudit("…")` de [audit-context.ts](lib/api/audit-context.ts) antes de gravar; a trigger do banco registra quem/o quê. Tela: `AuditExplorer` ([audit-explorer.tsx](components/audit/audit-explorer.tsx)) sobre `GET /api/v1/auditoria` (cursor) |
 | Insights do grid | `collectGridInsights` ([grid-insights.ts](lib/domain/grid-insights.ts), puro: 1 ocorrência = 1 problema × 1 linha) + `InsightsDialog` ([insights-dialog.tsx](components/ui-grid/insights/insights-dialog.tsx)) — botão ÚNICO, modos Fila (por problema) e Pesquisa (por placa); a última etapa rola até a linha |
 | Área do vendedor (lista/painel) | `GET /api/v1/vendedor/veiculos[/:id]` ([lib/domain/vendedor/service.ts](lib/domain/vendedor/service.ts)) — paginado no banco, capas em miniatura ([cover-thumbs.ts](lib/files/cover-thumbs.ts)); cliente em [components/vendedor/api.ts](components/vendedor/api.ts) + `useVeiculosVendedor` |
+| Aba Gerente (métricas/ficha/feed) | `/vendedor/gerente` (GERENTE+): `GET /api/v1/gerente/{resumo,movimentacoes,veiculos/:id}` ([lib/domain/gerente/service.ts](lib/domain/gerente/service.ts)); contas puras em [metricas.ts](lib/domain/gerente/metricas.ts) (vendas = `vendas` concluídas + `finalizados`), frases do feed em [movimentos.ts](lib/domain/gerente/movimentos.ts) sobre `listAuditoria` |
 | Documento da venda (Word) | Categoria ([categorias.ts](lib/domain/venda-documentos/categorias.ts)) + cláusulas prontas ([clausulas.ts](lib/domain/venda-documentos/clausulas.ts)) + seções condicionais ([condicoes.ts](lib/domain/venda-documentos/condicoes.ts)): UM template por categoria, nunca um por caso de pagamento. Modelos do sistema em [modelos.ts](lib/domain/venda-documentos/modelos.ts) |
 | Página interna | `AppFrame` ([app-frame.tsx](components/workspace/app-frame.tsx)) — cabeçalho + conteúdo do tamanho da tela; a página nunca rola |
 | Teste unitário de domínio | [lib/domain/__tests__/anuncios-insights.test.ts](lib/domain/__tests__/anuncios-insights.test.ts) |
@@ -114,9 +115,12 @@ import { apiFetch } from "@/lib/api/http-client";
     códigos (`ano_*`, `*_numero`, `codigo*`) saem sem separador de milhar.
 11. **Fuso em datas:** `YYYY-MM-DD` parseado como UTC e lido com getters locais volta um dia. Trate os
     componentes direto (ver `lib/domain/string-transform.ts`).
-12. **Não remova os campos `__*` das rows do grid** (`__has_pending_action`, `__missing_data`…) — são
+12. **Listas do form = opção vazia só onde o banco aceita NULL** (`isNullableColumn`, mapa gerado por
+    `npm run relations:generate` a partir do `database.types.ts`). Envelope/origem/CRLV vêm de `public.lookups`
+    (payload de `/api/v1/lookups`): opção nova é linha na tabela, não código.
+13. **Não remova os campos `__*` das rows do grid** (`__has_pending_action`, `__missing_data`…) — são
     contrato com a UI.
-13. **App do vendedor é PWA** (escopo `/vendedor`): manifest `public/vendedor.webmanifest`, SW `public/vendedor-sw.js`
+14. **App do vendedor é PWA** (escopo `/vendedor`): manifest `public/vendedor.webmanifest`, SW `public/vendedor-sw.js`
     e ícones em `public/icons/` ficam FORA do matcher do middleware (senão o navegador recebe o login). Push =
     trigger `trg_carros_push_vendedor` → pg_net → `/api/v1/internal/push` (regra em [lib/domain/push/eventos.ts](lib/domain/push/eventos.ts));
     desliga em `internal.app_settings.push_vendedor_ativo`. Chaves VAPID nas envs (`.env.example`). O SW não guarda API em cache.

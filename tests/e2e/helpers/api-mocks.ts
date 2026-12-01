@@ -14,6 +14,8 @@ const EMPTY_LOOKUPS_PAYLOAD = {
   vehicle_states: [],
   canais_cliente: [],
   estados_transferencia: [],
+  estados_envelope: [],
+  origens_veiculo: [],
   user_roles: [],
   user_statuses: [],
   usuarios: []

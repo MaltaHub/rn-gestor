@@ -28,7 +28,9 @@ type StandaloneLookupSpec = {
 // Mesmos codigos que o parser de documentos usa (FK no banco).
 const UNIFIED_LOOKUP_SPECS: UnifiedLookupSpec[] = [
   { key: "canais_cliente", domain: "canais_cliente", minRole: "VENDEDOR" },
-  { key: "estados_transferencia", domain: "estados_transferencia", minRole: "VENDEDOR" }
+  { key: "estados_transferencia", domain: "estados_transferencia", minRole: "VENDEDOR" },
+  { key: "estados_envelope", domain: "estados_envelope", minRole: "VENDEDOR" },
+  { key: "origens_veiculo", domain: "origens_veiculo", minRole: "VENDEDOR" }
 ];
 
 const STANDALONE_LOOKUP_SPECS: StandaloneLookupSpec[] = [

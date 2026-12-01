@@ -1,5 +1,5 @@
 import type { SheetKey } from "@/components/ui-grid/types";
-import { GENERATED_RELATION_BY_SHEET_COLUMN } from "@/components/ui-grid/core/relations.generated";
+import { GENERATED_NULLABLE_COLUMNS_BY_SHEET, GENERATED_RELATION_BY_SHEET_COLUMN } from "@/components/ui-grid/core/relations.generated";
 
 export type RelationRef = {
   table: SheetKey;
@@ -47,4 +47,13 @@ export const RELATION_BY_SHEET_COLUMN: Partial<Record<SheetKey, Record<string, R
 export function getRelationFor(table: SheetKey | "" | null | undefined, column: string): RelationRef | null {
   if (!table || !column) return null;
   return RELATION_BY_SHEET_COLUMN[table]?.[column] ?? null;
+}
+
+/**
+ * A coluna aceita vazio (NULL) no banco? O form só oferece a opção vazia nas listas
+ * (ligação/opções) dessas colunas — as obrigatórias continuam exigindo uma escolha.
+ */
+export function isNullableColumn(table: SheetKey | "" | null | undefined, column: string): boolean {
+  if (!table || !column) return false;
+  return GENERATED_NULLABLE_COLUMNS_BY_SHEET[table]?.includes(column) ?? false;
 }

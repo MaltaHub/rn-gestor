@@ -1134,6 +1134,21 @@ test("editar, salvar e fechar não pergunta se quer descartar", async ({ page })
   await expect(page.getByTestId("sheet-form-panel")).toHaveCount(0);
 });
 
+test("lista do form deixa esvaziar só a coluna que aceita vazio", async ({ page }) => {
+  await openApp(page);
+  await (await menuItem(page, "mode-toggle-editor")).click();
+  await page.getByTestId("cell-carros-0-placa").click();
+  await expect(page.getByTestId("form-topbar")).toContainText("ABC1234");
+
+  // estado_veiculo aceita NULL: tem "— vazio —" e dá para escolher.
+  const estado = page.getByTestId("form-field-estado_veiculo");
+  await expect(estado.locator("option", { hasText: "— vazio —" })).toHaveCount(1);
+  await estado.selectOption("");
+  await expect(estado).toHaveValue("");
+  // local é obrigatório: sem opção vazia.
+  await expect(page.getByTestId("form-field-local").locator("option", { hasText: "— vazio —" })).toHaveCount(0);
+});
+
 test("modo editor: anterior/próximo troca o registro sem fechar o form", async ({ page }) => {
   await openApp(page);
   await (await menuItem(page, "mode-toggle-editor")).click();
