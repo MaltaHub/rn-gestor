@@ -53,3 +53,15 @@ export function useListaPreferencias() {
 
   return { q, setQ, ordem, setOrdem };
 }
+
+const NAV_RECOLHIDA_KEY = "rn.vendedor.nav-recolhida";
+
+/** Barra lateral do /vender recolhida (este navegador). */
+export function useNavRecolhida() {
+  const [recolhida, setState] = useState(() => ler("local", NAV_RECOLHIDA_KEY) === "1");
+  const setRecolhida = useCallback((value: boolean) => {
+    setState(value);
+    gravar("local", NAV_RECOLHIDA_KEY, value ? "1" : null);
+  }, []);
+  return { recolhida, setRecolhida };
+}

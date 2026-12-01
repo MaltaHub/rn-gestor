@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useAuthSessionState } from "@/components/auth/auth-provider";
 import { fetchPainelVeiculo } from "@/components/vendedor/api";
-import { useListaPreferencias } from "@/components/vendedor/lista-preferencias";
+import { useListaPreferencias, useNavRecolhida } from "@/components/vendedor/lista-preferencias";
 import { Icon } from "@/components/vendedor/ui/icons";
 import { useVendedorAuth } from "@/components/vendedor/use-vendedor-auth";
 import { useVeiculosVendedor } from "@/components/vendedor/use-veiculos";
@@ -37,6 +37,7 @@ export function VenderWorkspace() {
   const podeGerenciar = actor?.role === "GERENTE" || actor?.role === "ADMINISTRADOR";
 
   const { q, setQ, ordem, setOrdem } = useListaPreferencias();
+  const { recolhida, setRecolhida } = useNavRecolhida();
   const [situacao, setSituacao] = useState<SituacaoFiltro>("disponivel");
   const lista = useVeiculosVendedor(auth, { situacao, q, ordem });
 
@@ -88,12 +89,50 @@ export function VenderWorkspace() {
   }, [carregar, carroId, recarregarLista]);
 
   const painelDoCarro = painel && painel.carro.id === carroId ? painel : null;
+  const placaAberta = painelDoCarro?.carro.placa ?? (abrindo && abrindo.carroId === carroId ? abrindo.placa : null);
 
   return (
-    <section className={styles.workspace} data-selecionado={carroId ? "true" : undefined} data-testid="vender-workspace">
+    <section
+      className={styles.workspace}
+      data-selecionado={carroId ? "true" : undefined}
+      data-nav-recolhida={recolhida ? "true" : undefined}
+      data-testid="vender-workspace"
+    >
+      {recolhida ? (
+        <div className={styles.navRail} data-testid="vender-nav-rail">
+          <button
+            type="button"
+            className={styles.railBtn}
+            onClick={() => setRecolhida(false)}
+            title="Mostrar a lista de veículos"
+            aria-label="Mostrar a lista de veículos"
+            data-testid="vender-nav-expandir"
+          >
+            <Icon name="chevronRight" size={18} />
+          </button>
+          <span className={styles.railLabel}>Veículos</span>
+          {placaAberta ? (
+            <span className={styles.railPlaca} title={`Veículo aberto: ${placaAberta}`}>
+              {placaAberta}
+            </span>
+          ) : null}
+        </div>
+      ) : null}
       <aside className={styles.nav} aria-label="Veículos">
         <div className={styles.navHead}>
-          <h1 className={styles.navTitle}>Vender</h1>
+          <div className={styles.navTitleRow}>
+            <h1 className={styles.navTitle}>Vender</h1>
+            <button
+              type="button"
+              className={styles.collapseBtn}
+              onClick={() => setRecolhida(true)}
+              title="Recolher a lista (mais espaço para a venda)"
+              aria-label="Recolher a lista de veículos"
+              data-testid="vender-nav-recolher"
+            >
+              <Icon name="chevronLeft" size={18} />
+            </button>
+          </div>
           <VeiculoFiltros
             q={q}
             onQ={setQ}

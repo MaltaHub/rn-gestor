@@ -250,3 +250,24 @@ test("venda com troca: placa preenche sozinha, propósito declarado e débitos c
     }
   ]);
 });
+
+test("lista lateral recolhe para um trilho com a placa aberta e lembra a escolha", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await mockApis(page, { vendaBody: null });
+  await signInAsDevRole(page, "VENDEDOR", { next: "/vendedor/vender" });
+  await expect(page.getByTestId("vender-workspace")).toBeVisible({ timeout: 60_000 });
+  await page.getByTestId("vender-veiculo-c-1").click();
+  await expect(page.getByTestId("vender-painel")).toBeVisible();
+
+  await page.getByTestId("vender-nav-recolher").click();
+  await expect(page.getByRole("complementary", { name: "Veículos" })).toBeHidden();
+  await expect(page.getByTestId("vender-nav-rail")).toContainText("ABC1D23");
+
+  // Remonta a tela (o login de teste não sobrevive a um reload): a escolha vem do localStorage.
+  await signInAsDevRole(page, "VENDEDOR", { next: "/vendedor/vender" });
+  await expect(page.getByTestId("vender-nav-rail")).toBeVisible({ timeout: 60_000 });
+
+  await page.getByTestId("vender-nav-expandir").click();
+  await expect(page.getByRole("complementary", { name: "Veículos" })).toBeVisible();
+  await expect(page.getByTestId("vender-nav-rail")).toHaveCount(0);
+});
