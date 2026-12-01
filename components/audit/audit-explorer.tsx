@@ -19,7 +19,6 @@ type Period = "" | "hoje" | "7d" | "custom";
 
 const VERB: Record<string, string> = { INSERT: "criou", UPDATE: "alterou", DELETE: "apagou" };
 const GROUP_LABEL: Record<string, string> = { operacao: "Operação", arquivos: "Arquivos", configuracao: "Configuração" };
-const VISIBLE_CHANGES = 4;
 const VISIBLE_IN_GROUP = 5;
 
 function localDay(date = new Date()) {
@@ -76,24 +75,24 @@ function groupByBatch(entries: AuditEntry[]): Group[] {
 
 function valueText(change: AuditChangeView, side: "before" | "after") {
   const label = side === "before" ? change.beforeText : change.afterText;
-  return label ?? formatAuditValue(side === "before" ? change.before : change.after);
+  return label ?? formatAuditValue(side === "before" ? change.before : change.after, change.field);
 }
 
+/** Todos os campos, em fichas que se espalham pela largura (rótulo em cima, valor embaixo). */
 function ChangeList({ entry }: { entry: AuditEntry }) {
-  const [open, setOpen] = useState(false);
   if (entry.changes.length === 0) return null;
-  const shown = open ? entry.changes : entry.changes.slice(0, VISIBLE_CHANGES);
   const single = entry.action !== "UPDATE";
+  const side = entry.action === "DELETE" ? "before" : "after";
   return (
-    <div className={styles.changes}>
-      {shown.map((change) => (
+    <div className={styles.changes} data-testid="audit-changes">
+      {entry.changes.map((change) => (
         <div key={change.field} className={styles.change}>
           <span className={styles.field} title={change.field}>
             {change.label}
           </span>
           {single ? (
-            <span className={styles.value} data-side={entry.action === "DELETE" ? "before" : "after"} title={valueText(change, entry.action === "DELETE" ? "before" : "after")}>
-              {valueText(change, entry.action === "DELETE" ? "before" : "after")}
+            <span className={styles.value} data-side={side} title={valueText(change, side)}>
+              {valueText(change, side)}
             </span>
           ) : (
             <span className={styles.diff}>
@@ -110,11 +109,6 @@ function ChangeList({ entry }: { entry: AuditEntry }) {
           )}
         </div>
       ))}
-      {entry.changes.length > VISIBLE_CHANGES ? (
-        <button type="button" className={styles.more} onClick={() => setOpen((value) => !value)}>
-          {open ? "mostrar menos" : `+${entry.changes.length - VISIBLE_CHANGES} campo(s)`}
-        </button>
-      ) : null}
     </div>
   );
 }

@@ -48,5 +48,8 @@ describe("auditoria: o que mudou", () => {
     expect(formatAuditValue(true)).toBe("Sim");
     expect(formatAuditValue(null)).toBe("—");
     expect(formatAuditValue(150000)).toBe((150000).toLocaleString("pt-BR"));
+    expect(formatAuditValue(2021, "ano_fab")).toBe("2021");
+    expect(formatAuditValue(1234, "codigo_fipe")).toBe("1234");
+    expect(formatAuditValue(48210, "hodometro")).toBe((48210).toLocaleString("pt-BR"));
   });
 });

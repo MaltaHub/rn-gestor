@@ -365,25 +365,32 @@
   font-size: 0.8rem;
 }
 
+/* Todos os campos de uma vez: fichas (rótulo em cima, valor embaixo) que
+   ocupam a largura do card — num monitor largo cabem 5–6 por linha. */
 .changes {
   display: grid;
-  gap: 3px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 190px), 1fr));
+  gap: 6px;
   min-width: 0;
   padding-left: 30px;
 }
 
 .change {
-  display: grid;
-  grid-template-columns: minmax(110px, 190px) minmax(0, 1fr);
-  align-items: baseline;
-  gap: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
   min-width: 0;
+  padding: 6px 8px;
+  border: 1px solid #eef2f6;
+  border-radius: 8px;
+  background: #fbfcfe;
   font-size: 0.82rem;
 }
 
 .field {
   overflow: hidden;
   color: #667085;
+  font-size: 0.72rem;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -392,11 +399,16 @@
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 4px 6px;
+  gap: 3px 5px;
   min-width: 0;
 }
 
+/* Valor quebra em até 3 linhas (texto longo não some num "…" logo de cara). */
 .value {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
   min-width: 0;
   max-width: 100%;
   padding: 1px 6px;
@@ -405,8 +417,8 @@
   background: #f2f4f7;
   color: #344054;
   font-variant-numeric: tabular-nums;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 
 .diff .value[data-side="before"] {
@@ -421,8 +433,12 @@
   color: #067647;
 }
 
+/* Criou/apagou: o valor é o conteúdo da ficha, sem pílula dentro da caixa. */
 .change > .value {
-  justify-self: start;
+  align-self: flex-start;
+  padding: 0;
+  background: transparent;
+  color: #101828;
 }
 
 .entry:has(.verb[data-action="DELETE"]) .change > .value {
@@ -552,9 +568,8 @@
     padding-left: 0;
   }
 
-  .change {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 1px;
+  .changes {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 140px), 1fr));
   }
 
   .groupFoot {

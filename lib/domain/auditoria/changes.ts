@@ -9,6 +9,8 @@
  * abaixo também serve para eles.
  */
 
+import { isIdentifierNumberColumn } from "@/lib/domain/identifier-columns";
+
 export type AuditAction = "INSERT" | "UPDATE" | "DELETE";
 
 export type AuditChange = {
@@ -90,11 +92,15 @@ const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
 const ISO_DATETIME = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}/;
 
 /** Valor legível (data ISO real, número, sim/não). Nunca formata texto qualquer como data. */
-export function formatAuditValue(value: unknown): string {
+/** `field` (a coluna) evita "2.021" em ano/número/código. */
+export function formatAuditValue(value: unknown, field?: string): string {
   if (value === undefined || value === null || value === "") return "—";
   if (isOmitted(value)) return "conteúdo alterado";
   if (typeof value === "boolean") return value ? "Sim" : "Não";
-  if (typeof value === "number") return Number.isFinite(value) ? value.toLocaleString("pt-BR") : String(value);
+  if (typeof value === "number") {
+    if (!Number.isFinite(value) || (field && isIdentifierNumberColumn(field))) return String(value);
+    return value.toLocaleString("pt-BR");
+  }
   if (typeof value === "string") {
     const date = ISO_DATE.exec(value);
     if (date) return `${date[3]}/${date[2]}/${date[1]}`;
@@ -106,7 +112,7 @@ export function formatAuditValue(value: unknown): string {
     }
     return value;
   }
-  if (Array.isArray(value)) return value.length === 0 ? "—" : value.map((item) => formatAuditValue(item)).join(", ");
+  if (Array.isArray(value)) return value.length === 0 ? "—" : value.map((item) => formatAuditValue(item, field)).join(", ");
   try {
     return JSON.stringify(value);
   } catch {
