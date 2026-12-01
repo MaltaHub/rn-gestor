@@ -116,6 +116,10 @@ import { apiFetch } from "@/lib/api/http-client";
     componentes direto (ver `lib/domain/string-transform.ts`).
 12. **Não remova os campos `__*` das rows do grid** (`__has_pending_action`, `__missing_data`…) — são
     contrato com a UI.
+13. **App do vendedor é PWA** (escopo `/vendedor`): manifest `public/vendedor.webmanifest`, SW `public/vendedor-sw.js`
+    e ícones em `public/icons/` ficam FORA do matcher do middleware (senão o navegador recebe o login). Push =
+    trigger `trg_carros_push_vendedor` → pg_net → `/api/v1/internal/push` (regra em [lib/domain/push/eventos.ts](lib/domain/push/eventos.ts));
+    desliga em `internal.app_settings.push_vendedor_ativo`. Chaves VAPID nas envs (`.env.example`). O SW não guarda API em cache.
 
 ## Ambiente local (Windows)
 

@@ -7,6 +7,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { AuthStatusCard } from "@/components/auth/auth-status-card";
 import { useAuthActionsContext, useAuthSessionState } from "@/components/auth/auth-provider";
 import { Icon, type IconName } from "@/components/vendedor/ui/icons";
+import { registrarServiceWorker, useInstalacao } from "@/components/vendedor/pwa/pwa-client";
 import styles from "@/components/vendedor/shell.module.css";
 
 type NavItem = {
@@ -42,6 +43,12 @@ export function VendedorShell({ children }: { children: ReactNode }) {
   const searchParams = useSearchParams();
   const { actor, authError, status } = useAuthSessionState();
   const { signOut } = useAuthActionsContext();
+  const { podeInstalar, instalado, instalar } = useInstalacao();
+
+  // App instalável: o SW (escopo /vendedor) entra assim que a área abre.
+  useEffect(() => {
+    registrarServiceWorker();
+  }, []);
 
   useEffect(() => {
     if (status !== "signed_out") return;
@@ -98,6 +105,12 @@ export function VendedorShell({ children }: { children: ReactNode }) {
           })}
         </nav>
         <span className={styles.spacer} />
+        {podeInstalar && !instalado ? (
+          <button type="button" className={styles.installBtn} onClick={() => void instalar()} title="Instalar o app do vendedor" data-testid="pwa-instalar-topbar">
+            <Icon name="download" size={16} />
+            <span>Instalar app</span>
+          </button>
+        ) : null}
         <span className={styles.who} title={actor.userName ?? undefined}>
           {actor.userName}
         </span>

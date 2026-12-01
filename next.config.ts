@@ -20,7 +20,24 @@ const nextConfig: NextConfig = {
     "/api/v1/whatsapp/webhook": ["./node_modules/@sparticuz/chromium/bin/**"]
   },
   async headers() {
-    return [{ source: "/:path*", headers: SECURITY_HEADERS }];
+    return [
+      { source: "/:path*", headers: SECURITY_HEADERS },
+      // App do vendedor (PWA): o SW mora na raiz (fora do middleware de login) e controla só /vendedor.
+      {
+        source: "/vendedor-sw.js",
+        headers: [
+          { key: "Service-Worker-Allowed", value: "/vendedor" },
+          { key: "Cache-Control", value: "no-cache, no-store, must-revalidate" }
+        ]
+      },
+      {
+        source: "/vendedor.webmanifest",
+        headers: [
+          { key: "Content-Type", value: "application/manifest+json; charset=utf-8" },
+          { key: "Cache-Control", value: "public, max-age=3600" }
+        ]
+      }
+    ];
   }
 };
 

@@ -85,6 +85,29 @@
   flex: 1;
 }
 
+/* Só aparece quando o navegador oferece instalar o app (PWA). */
+.installBtn {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  margin-right: 10px;
+  padding: 0 12px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.06);
+  color: #e4e7ec;
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.installBtn:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
 .who {
   color: #8b95a9;
   font-size: 0.8rem;
@@ -167,5 +190,19 @@
 
   .main[data-full] {
     padding-bottom: var(--vd-tabbar-h);
+  }
+}
+
+/* Tarja estreita: instalar só com o ícone. */
+@media (max-width: 720px) {
+  .installBtn {
+    width: 32px;
+    margin-right: 6px;
+    padding: 0;
+    justify-content: center;
+  }
+
+  .installBtn span {
+    display: none;
   }
 }

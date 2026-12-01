@@ -1,0 +1,145 @@
+/* Card "App do vendedor" no Perfil (instalar + notificações). Casca = profile.module.css. */
+.rows {
+  display: grid;
+  gap: 2px;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+}
+
+.row + .row {
+  border-top: 1px solid #eef2f6;
+}
+
+.appIcon {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+}
+
+.bell {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  background: #eef4ff;
+  color: #1d4ed8;
+}
+
+.rowText {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.rowText strong {
+  color: #101828;
+  font-size: 0.9rem;
+}
+
+.rowText span {
+  color: #667085;
+  font-size: 0.82rem;
+  line-height: 1.4;
+}
+
+.pill {
+  flex: none;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #ecfdf3;
+  color: #067647;
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.devices {
+  display: grid;
+  gap: 6px;
+  margin-top: 6px;
+  padding-top: 10px;
+  border-top: 1px solid #eef2f6;
+}
+
+.devicesTitle {
+  color: #667085;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.devices ul {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.devices li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  padding: 6px 10px;
+  border: 1px solid #eef2f6;
+  border-radius: 8px;
+  background: #fbfcfe;
+  font-size: 0.84rem;
+}
+
+.devices li span {
+  flex: 1 1 auto;
+  color: #101828;
+}
+
+.devices li em {
+  color: #1d4ed8;
+  font-style: normal;
+  font-weight: 600;
+}
+
+.devices li small {
+  color: #98a2b3;
+  font-size: 0.76rem;
+}
+
+.devices li button {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #b42318;
+  font: inherit;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.devices li button:disabled {
+  opacity: 0.5;
+}
+
+@media (max-width: 520px) {
+  .row {
+    flex-wrap: wrap;
+  }
+
+  .row > button,
+  .row > .actions {
+    margin-left: 56px;
+  }
+}
+
+.actions {
+  flex: none;
+  display: inline-flex;
+  gap: 6px;
+}

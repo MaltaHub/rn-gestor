@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Icon } from "@/components/files/explorer/explorer-icons";
 import { PasswordCard } from "@/components/profile/password-card";
 import { fetchMyProfile, updateMyProfile, uploadMyAvatar, type MyProfile } from "@/components/profile/api";
@@ -26,6 +26,8 @@ export function ProfilePage(props: {
   requestAuth: RequestAuth;
   hasSession: boolean;
   onSignOut: () => void | Promise<void>;
+  /** Cards da área (ex.: "App do vendedor"), entre o contato e a senha. */
+  extra?: ReactNode;
 }) {
   const { actor, requestAuth } = props;
   const fileRef = useRef<HTMLInputElement>(null);
@@ -182,6 +184,8 @@ export function ProfilePage(props: {
           </button>
         </div>
       </section>
+
+      {props.extra}
 
       <PasswordCard hasSession={props.hasSession} />
     </div>

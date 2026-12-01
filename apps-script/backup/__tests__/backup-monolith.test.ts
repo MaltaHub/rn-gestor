@@ -5,7 +5,8 @@ import { loadBackupScript } from "./gas-harness";
 
 /** Fora do espelho de proposito: log de auditoria (volume) e telemetria. */
 // playground_workbooks: rascunho pessoal; whatsapp_pedidos: registro do bot (ambos sem espelho, 2026-11-30).
-const OUTSIDE_BACKUP = ["client_errors", "log_alteracoes", "playground_workbooks", "whatsapp_pedidos"];
+// push_inscricoes: chaves dos aparelhos das notificações — técnicas e sensíveis, não vão para planilha (2026-12-01).
+const OUTSIDE_BACKUP = ["client_errors", "log_alteracoes", "playground_workbooks", "push_inscricoes", "whatsapp_pedidos"];
 
 function databaseTables() {
   const source = readFileSync(path.resolve(__dirname, "../../../lib/supabase/database.types.ts"), "utf8");
