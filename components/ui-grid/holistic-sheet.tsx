@@ -3876,6 +3876,9 @@ export function HolisticSheet({
 
       if (formStillOpen()) {
         if (submitFormMode === "update") {
+          // Salvo: o form passa a mostrar o que está no banco, então nada mais
+          // está pendente (sem isso, fechar depois de salvar pedia "Descartar?").
+          formTouchedRef.current = false;
           setFormValues(buildInitialFormValuesFromRow(response.row));
           setFormInfo(isCarSingleForm ? "Registro e caracteristicas atualizados." : "Registro atualizado.");
         } else {

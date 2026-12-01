@@ -1117,6 +1117,23 @@ test("form de registro acoplado à direita: grid segue visível, Esc fecha e per
   await expect(page.getByTestId("sheet-form-panel")).toHaveCount(0);
 });
 
+test("editar, salvar e fechar não pergunta se quer descartar", async ({ page }) => {
+  await openApp(page);
+  await switchSheet(page, "modelos", "Civic Touring");
+  await (await menuItem(page, "mode-toggle-editor")).click();
+  await page.getByTestId("cell-modelos-0-modelo").click();
+  await expect(page.getByTestId("form-topbar")).toContainText("Editar MODELOS");
+
+  await page.getByTestId("form-field-modelo").fill("Civic Touring SALVO");
+  await page.getByTestId("form-submit").click();
+  await expect(page.getByTestId("sheet-form-panel")).toContainText("Registro atualizado.");
+
+  // O form segue aberto com o que foi salvo: fechar não pode pedir "Descartar?".
+  await page.getByTestId("panel-close-form").click();
+  await expect(page.getByTestId("confirm-dialog")).toHaveCount(0);
+  await expect(page.getByTestId("sheet-form-panel")).toHaveCount(0);
+});
+
 test("modo editor: anterior/próximo troca o registro sem fechar o form", async ({ page }) => {
   await openApp(page);
   await (await menuItem(page, "mode-toggle-editor")).click();
