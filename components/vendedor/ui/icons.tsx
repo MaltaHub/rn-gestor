@@ -64,7 +64,12 @@ const PATHS = {
   clock: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2",
   sortAz: "M3 17 6 7l3 10M4 14h4M14 7h6l-6 10h6",
   whatsapp: "M3 21l1.6-4.8A9 9 0 1 1 8 19.5zM8.5 9.5c.5 2.5 3.5 5.5 6 6l1.5-1.5-2-1-1 1c-1-.5-2.5-2-3-3l1-1-1-2z",
-  link: "M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"
+  link: "M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1",
+  chart: "M3 3v18h18M8 17v-5M13 17V8M18 17v-9",
+  activity: "M22 12h-4l-3 9L9 3l-3 9H2",
+  briefcase: "M3 8h18v12H3zM8 8V5a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v3M3 13h18",
+  trendUp: "M3 17l6-6 4 4 8-8M15 7h6v6",
+  trendDown: "M3 7l6 6 4-4 8 8M15 17h6v-6"
 } as const;
 
 export type IconName = keyof typeof PATHS;

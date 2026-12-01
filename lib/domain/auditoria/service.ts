@@ -24,7 +24,15 @@ export type AuditListFilters = {
   ate?: string | null;
   lote?: string | null;
   pk?: string | null;
+  /** Uso interno (aba Gerente): várias tabelas de uma vez. Nunca vem livre do cliente. */
+  tabelas?: string[] | null;
+  /** Tudo que cita o veículo (o próprio carro ou linhas ligadas a ele). Precisa ser UUID. */
+  carroId?: string | null;
+  /** Só UPDATEs que mexeram nesta coluna. Uso interno — coluna de allow-list. */
+  campoAlterado?: string | null;
 };
+
+const CAMPO = /^[a-z_]{1,63}$/;
 
 export type AuditChangeView = AuditChange & { label: string; beforeText?: string; afterText?: string };
 
@@ -169,6 +177,24 @@ export async function listAuditoria(input: {
     .limit(limit + 1);
 
   if (filters.tabela) query = query.eq("tabela", filters.tabela);
+  if (filters.tabelas && filters.tabelas.length > 0) query = query.in("tabela", filters.tabelas);
+  if (filters.carroId) {
+    if (!UUID.test(filters.carroId)) throw new ApiHttpError(400, "INVALID_FILTER", "Veículo inválido.");
+    const id = filters.carroId;
+    query = query.or(
+      [
+        `and(tabela.eq.carros,pk.eq.${id})`,
+        `dados_novos->__veiculo->>carro_id.eq.${id}`,
+        `dados_anteriores->__veiculo->>carro_id.eq.${id}`,
+        `dados_novos->>carro_id.eq.${id}`,
+        `dados_anteriores->>carro_id.eq.${id}`
+      ].join(",")
+    );
+  }
+  if (filters.campoAlterado) {
+    if (!CAMPO.test(filters.campoAlterado)) throw new ApiHttpError(400, "INVALID_FILTER", "Campo inválido.");
+    query = query.eq("acao", "UPDATE").not(`dados_novos->${filters.campoAlterado}`, "is", null);
+  }
   if (filters.acao) query = query.eq("acao", filters.acao);
   if (filters.origem === "sistema") query = query.eq("autor", AUDIT_SYSTEM_AUTHOR);
   if (filters.origem === "usuario") query = query.neq("autor", AUDIT_SYSTEM_AUTHOR);

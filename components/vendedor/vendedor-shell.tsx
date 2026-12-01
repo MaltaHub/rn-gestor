@@ -8,6 +8,7 @@ import { AuthStatusCard } from "@/components/auth/auth-status-card";
 import { useAuthActionsContext, useAuthSessionState } from "@/components/auth/auth-provider";
 import { Icon, type IconName } from "@/components/vendedor/ui/icons";
 import { registrarServiceWorker, useInstalacao } from "@/components/vendedor/pwa/pwa-client";
+import { hasRequiredRole, type AppRole } from "@/lib/domain/access";
 import styles from "@/components/vendedor/shell.module.css";
 
 type NavItem = {
@@ -15,17 +16,20 @@ type NavItem = {
   label: string;
   icon: IconName;
   isActive: (pathname: string) => boolean;
+  /** Cargo mínimo para ver a aba. */
+  minRole?: AppRole;
 };
 
 const NAV_ITEMS: NavItem[] = [
   { href: "/vendedor", label: "Início", icon: "home", isActive: (p) => p === "/vendedor" || p.startsWith("/vendedor/veiculo") },
   { href: "/vendedor/vender", label: "Vender", icon: "sale", isActive: (p) => p.startsWith("/vendedor/vender") },
   { href: "/vendedor/word", label: "Word", icon: "file", isActive: (p) => p.startsWith("/vendedor/word") },
+  { href: "/vendedor/gerente", label: "Gerente", icon: "briefcase", minRole: "GERENTE", isActive: (p) => p.startsWith("/vendedor/gerente") },
   { href: "/vendedor/perfil", label: "Perfil", icon: "user", isActive: (p) => p.startsWith("/vendedor/perfil") }
 ];
 
 // Telas que ocupam a altura toda e rolam por dentro (painéis lado a lado).
-const FULL_ROUTES = ["/vendedor/vender", "/vendedor/word"];
+const FULL_ROUTES = ["/vendedor/vender", "/vendedor/word", "/vendedor/gerente"];
 
 function buildNextPath(pathname: string, searchParams: { toString(): string }) {
   const search = searchParams.toString();
@@ -88,7 +92,7 @@ export function VendedorShell({ children }: { children: ReactNode }) {
           <Image src="/logo-branca.png" alt="Roberto Automóveis" width={240} height={160} className={styles.logo} priority />
         </Link>
         <nav className={styles.nav} aria-label="Navegação do vendedor">
-          {NAV_ITEMS.map((item) => {
+          {NAV_ITEMS.filter((item) => !item.minRole || hasRequiredRole(actor.role, item.minRole)).map((item) => {
             const active = item.isActive(pathname);
             return (
               <Link

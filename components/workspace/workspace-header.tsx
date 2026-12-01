@@ -32,7 +32,12 @@ export function WorkspaceHeader({ actor, title, actions }: WorkspaceHeaderProps)
     { href: "/playground", label: "Playground" },
     ...(hasRequiredRole(actor.role, FILES_EXPLORER_MIN_ROLE) ? [{ href: "/arquivos", label: "Arquivos" }] : []),
     { href: "/vendedor", label: "Vendedor" },
-    ...(canAccessAudit ? [{ href: "/auditoria", label: "Auditoria" }] : []),
+    ...(canAccessAudit
+      ? [
+          { href: "/vendedor/gerente", label: "Gerente" },
+          { href: "/auditoria", label: "Auditoria" }
+        ]
+      : []),
     ...(actor.role === "ADMINISTRADOR"
       ? [
           { href: "/admin/usuarios", label: "Usuários" },
