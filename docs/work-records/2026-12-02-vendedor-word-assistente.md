@@ -34,8 +34,10 @@ confirma as pendências.
 Fora disso (vender, excluir, criar, outro campo, dois pedidos juntos) ele não faz.
 
 ## Verificação
-Ver o relatório da entrega: `tsc`, lint e unitários tocados localmente; suíte e E2E na nuvem. A
-chamada real à IA não foi exercitada (sem `ANTHROPIC_API_KEY`).
+- Nuvem, no commit `321f4778`: CI verde (lint, typecheck, unitários, types, build) e E2E inteiro com
+  136 passados, 1 pulado (carga real em massa do grid, sem relação) e nenhum instável.
+- Não exercitado: a chamada real à IA (sem `ANTHROPIC_API_KEY`), a gravação do assistente contra o
+  banco de verdade (E2E com a API simulada) e a impressão em impressora física.
 
 ## Riscos e rollback
 - Reverter o commit basta (sem migration).
