@@ -13,13 +13,25 @@ const resumo = calcularResumo({
   periodo: "mes",
   vendas: [{ data: "2026-12-02", valor: 50_000, vendedor: "Ana", forma: "financiamento", dataEntrada: "2026-11-22" }],
   carrosEstoque: [
-    { id: CARRO_ID, placa: "ABC1D23", modelo: "ONIX 1.0", preco: 65_000, dataEntrada: "2026-08-01", coverUrl: null, vitrine: true, repasse: false }
+    { id: CARRO_ID, placa: "ABC1D23", modelo: "ONIX 1.0", preco: 65_000, dataEntrada: "2026-08-01", coverUrl: null, vitrine: true, repasse: false, fotos: false }
   ],
   entradas: ["2026-12-01"],
   reservados: 1,
   aEntregar: 2,
   geradoEm: "2026-12-15T12:00:00Z"
 });
+
+// O serviço preenche os grupos (a função pura não tem cor/km).
+resumo.repetidos = [
+  {
+    familia: "ONIX",
+    rotulo: "Onix",
+    carros: [
+      { carroId: CARRO_ID, placa: "ABC1D23", modelo: "ONIX 1.0", anoMod: 2021, hodometro: 45_210, preco: 65_000, fotos: false },
+      { carroId: "99999999-2222-4333-8444-555555555555", placa: "XYZ9K88", modelo: "ONIX 1.0 LT", anoMod: 2022, hodometro: 30_000, preco: 70_000, fotos: true }
+    ]
+  }
+];
 
 const item = {
   carroId: CARRO_ID,
@@ -115,6 +127,13 @@ test("gerente vê as métricas, abre a ficha de um veículo e as movimentações
   await expect(page.getByTestId("gerente-kpi-vendas")).toContainText("1", { timeout: 60_000 });
   await expect(page.getByTestId("gerente-kpi-vitrine")).toContainText("1");
   await expect(page.getByTestId("gerente-por-vendedor")).toContainText("Ana");
+
+  // Repetidos e fotos da vitrine.
+  await expect(page.getByTestId("gerente-repetido-ONIX")).toContainText("2");
+  await expect(page.getByTestId("gerente-repetidos")).toContainText("XYZ9K88");
+  await expect(page.getByTestId("gerente-fotos-lista")).toContainText("ABC1D23");
+  await page.getByTestId("gerente-fotos-com").click();
+  await expect(page.getByTestId("gerente-fotos")).toContainText("Nenhum veículo com fotos.");
 
   await page.getByTestId("gerente-periodo-12m").click();
   await expect(page.getByTestId("gerente-periodo-12m")).toHaveAttribute("aria-pressed", "true");

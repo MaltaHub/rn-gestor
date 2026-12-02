@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { calcularResumo, faixaDaIdade, hojeBrasilia, intervalosDoPeriodo, mesesAte, type CarroEstoqueFato, type VendaFato } from "@/lib/domain/gerente/metricas";
 
 function carro(id: string, dataEntrada: string, extra: Partial<CarroEstoqueFato> = {}): CarroEstoqueFato {
-  return { id, placa: id.toUpperCase(), modelo: null, preco: 50_000, dataEntrada, coverUrl: null, vitrine: true, repasse: false, ...extra };
+  return { id, placa: id.toUpperCase(), modelo: null, preco: 50_000, dataEntrada, coverUrl: null, vitrine: true, repasse: false, fotos: false, ...extra };
 }
 
 function venda(data: string, extra: Partial<VendaFato> = {}): VendaFato {
@@ -94,7 +94,7 @@ describe("calcularResumo", () => {
       vendas: [],
       entradas: [],
       carrosEstoque: [
-        carro("a", "2026-12-10", { preco: 30_000 }),
+        carro("a", "2026-12-10", { preco: 30_000, fotos: true }),
         carro("b", "2026-08-01", { preco: null }),
         carro("c", "2026-10-20"),
         carro("r", "2026-01-01", { vitrine: false, repasse: true })
@@ -112,6 +112,9 @@ describe("calcularResumo", () => {
       idadeMedia: 66
     });
     expect(resumo.idade.map((faixa) => faixa.quantidade)).toEqual([1, 1, 0, 1]);
+    // Fotos: só a vitrine conta; os sem foto vêm do mais antigo para o mais novo.
+    expect(resumo.fotos.comFoto.map((item) => item.carroId)).toEqual(["a"]);
+    expect(resumo.fotos.semFoto.map((item) => item.carroId)).toEqual(["b", "c"]);
     expect(resumo.parados.map((item) => [item.carroId, item.dias])).toEqual([
       ["b", 136],
       ["c", 56],

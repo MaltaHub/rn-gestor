@@ -37,6 +37,8 @@ export type CarroEstoqueFato = {
   /** Na vitrine (em estoque, à venda, disponível/novo). */
   vitrine: boolean;
   repasse: boolean;
+  /** carros.tirou_fotos */
+  fotos: boolean;
 };
 
 export type ResumoInput = {
@@ -187,10 +189,19 @@ export function calcularResumo(input: ResumoInput): ResumoGerente {
     return { faixa, label, quantidade: daFaixa.length, valor: daFaixa.reduce((soma, item) => soma + (item.carro.preco ?? 0), 0) };
   });
 
-  const parados: CarroParado[] = [...comIdade]
-    .sort((a, b) => b.dias - a.dias || a.carro.placa.localeCompare(b.carro.placa))
-    .slice(0, 8)
-    .map(({ carro, dias }) => ({ carroId: carro.id, placa: carro.placa, modelo: carro.modelo, preco: carro.preco, dias, coverUrl: carro.coverUrl }));
+  const paraParado = ({ carro, dias }: { carro: CarroEstoqueFato; dias: number }): CarroParado => ({
+    carroId: carro.id,
+    placa: carro.placa,
+    modelo: carro.modelo,
+    preco: carro.preco,
+    dias,
+    coverUrl: carro.coverUrl
+  });
+  const maisAntigos = [...comIdade].sort((a, b) => b.dias - a.dias || a.carro.placa.localeCompare(b.carro.placa));
+
+  const parados: CarroParado[] = maisAntigos.slice(0, 8).map(paraParado);
+  const semFoto = maisAntigos.filter((item) => !item.carro.fotos).map(paraParado);
+  const comFoto = maisAntigos.filter((item) => item.carro.fotos).map(paraParado);
 
   const doPeriodo = input.vendas.filter((venda) => dentro(venda.data, atual));
 
@@ -234,6 +245,8 @@ export function calcularResumo(input: ResumoInput): ResumoGerente {
     },
     idade,
     parados,
+    fotos: { semFoto, comFoto },
+    repetidos: [],
     porVendedor: Array.from(vendedores.values()).sort(
       (a, b) => b.quantidade - a.quantidade || b.faturamento - a.faturamento || a.nome.localeCompare(b.nome, "pt-BR")
     ),

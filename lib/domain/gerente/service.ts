@@ -5,6 +5,8 @@ import { isEstadoVendaDisponivel } from "@/lib/domain/carros/service";
 import { calcularResumo, diasEntre, hojeBrasilia, intervalosDoPeriodo, type CarroEstoqueFato, type VendaFato } from "@/lib/domain/gerente/metricas";
 import { paraMovimento, TABELAS_DO_TIPO } from "@/lib/domain/gerente/movimentos";
 import type { FichaGerente, ListaMovimentos, PeriodoResumo, PrecoHistorico, ResumoGerente, TipoMovimento, VendaHistorico } from "@/lib/domain/gerente/types";
+import { lerTodas } from "@/lib/domain/ler-todas";
+import { agruparRepetidos } from "@/lib/domain/relatorios/repetidos";
 import { getPainelVeiculo } from "@/lib/domain/vendedor/service";
 import type { VendaEntradaDetalhe } from "@/lib/domain/vendedor/types";
 import { signCoverThumbs } from "@/lib/files/cover-thumbs";
@@ -13,26 +15,10 @@ import type { Database } from "@/lib/supabase/database.types";
 type DomainSupabase = SupabaseClient<Database>;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const LOTE = 1000;
 
 function falha(code: string, message: string, error: unknown): never {
   console.error(`[${code}]`, { error });
   throw new ApiHttpError(500, code, message);
-}
-
-/** Lê todas as linhas em lotes (o PostgREST corta em 1.000 por resposta). */
-async function todas<T>(
-  code: string,
-  consulta: (de: number, ate: number) => PromiseLike<{ data: unknown; error: unknown }>
-): Promise<T[]> {
-  const linhas: T[] = [];
-  for (let de = 0; ; de += LOTE) {
-    const { data, error } = await consulta(de, de + LOTE - 1);
-    if (error) falha(code, "Falha ao carregar os dados do gerente.", error);
-    const lote = (data ?? []) as T[];
-    linhas.push(...lote);
-    if (lote.length < LOTE) return linhas;
-  }
 }
 
 type Usuario = { nome: string; auth_user_id: string | null; email: string | null };
@@ -67,6 +53,12 @@ type CarroEstoqueRow = {
   estado_venda: string;
   proposito: string;
   foto_capa_id: string | null;
+  tirou_fotos: boolean;
+  cor: string | null;
+  ano_fab: number | null;
+  ano_mod: number | null;
+  hodometro: number | null;
+  local: string;
   modelos: { modelo: string | null } | null;
 };
 
@@ -99,15 +91,15 @@ export async function getResumoGerente(supabase: DomainSupabase, periodo: Period
   const inicio = anterior.de < inicioSerie ? anterior.de : inicioSerie;
 
   const [estoque, vendas, finalizados, entradasCarros, reservados, aEntregar, lista] = await Promise.all([
-    todas<CarroEstoqueRow>("GERENTE_ESTOQUE_FAILED", (de, ate) =>
+    lerTodas<CarroEstoqueRow>("GERENTE_ESTOQUE_FAILED", (de, ate) =>
       supabase
         .from("carros")
-        .select("id, placa, preco_original, data_entrada, estado_venda, proposito, foto_capa_id, modelos(modelo)")
+        .select("id, placa, preco_original, data_entrada, estado_venda, proposito, foto_capa_id, tirou_fotos, cor, ano_fab, ano_mod, hodometro, local, modelos(modelo)")
         .eq("em_estoque", true)
         .order("id")
         .range(de, ate)
     ),
-    todas<VendaRow>("GERENTE_VENDAS_FAILED", (de, ate) =>
+    lerTodas<VendaRow>("GERENTE_VENDAS_FAILED", (de, ate) =>
       supabase
         .from("vendas")
         .select("data_venda, valor_total, forma_pagamento, vendedor_auth_user_id, carros(data_entrada)")
@@ -116,7 +108,7 @@ export async function getResumoGerente(supabase: DomainSupabase, periodo: Period
         .order("id")
         .range(de, ate)
     ),
-    todas<FinalizadoRow>("GERENTE_FINALIZADOS_FAILED", (de, ate) =>
+    lerTodas<FinalizadoRow>("GERENTE_FINALIZADOS_FAILED", (de, ate) =>
       supabase
         .from("finalizados")
         .select("data_venda, valor_venda, forma_pagamento, vendedor, data_entrada")
@@ -124,7 +116,7 @@ export async function getResumoGerente(supabase: DomainSupabase, periodo: Period
         .order("id")
         .range(de, ate)
     ),
-    todas<{ data_entrada: string }>("GERENTE_ENTRADAS_FAILED", (de, ate) =>
+    lerTodas<{ data_entrada: string }>("GERENTE_ENTRADAS_FAILED", (de, ate) =>
       supabase.from("carros").select("data_entrada").gte("data_entrada", inicio).order("id").range(de, ate)
     ),
     supabase.from("vendas").select("id", { count: "exact", head: true }).eq("estado_venda", "aberta"),
@@ -163,7 +155,8 @@ export async function getResumoGerente(supabase: DomainSupabase, periodo: Period
     coverUrl: null,
     // Repasse não é vitrine (pedido do Kaic, 2026-11-10).
     vitrine: carro.proposito === "VENDA" && isEstadoVendaDisponivel(carro.estado_venda),
-    repasse: carro.proposito === "REPASSE"
+    repasse: carro.proposito === "REPASSE",
+    fotos: carro.tirou_fotos
   }));
 
   const resumo = calcularResumo({
@@ -179,6 +172,37 @@ export async function getResumoGerente(supabase: DomainSupabase, periodo: Period
     aEntregar: aEntregar.count ?? 0,
     geradoEm: now.toISOString()
   });
+
+  // Repetidos: a mesma regra do relatório (1ª palavra do modelo, 2+ disponíveis).
+  const vitrine = new Set(carrosEstoque.filter((carro) => carro.vitrine).map((carro) => carro.id));
+  const porId = new Map(estoque.map((carro) => [carro.id, carro]));
+  resumo.repetidos = agruparRepetidos(
+    estoque
+      .filter((carro) => vitrine.has(carro.id))
+      .map((carro) => ({
+        id: carro.id,
+        placa: carro.placa,
+        modelo: carro.modelos?.modelo ?? null,
+        cor: carro.cor,
+        anoFab: carro.ano_fab,
+        anoMod: carro.ano_mod,
+        hodometro: carro.hodometro,
+        preco: carro.preco_original,
+        local: carro.local
+      }))
+  ).map((grupo) => ({
+    familia: grupo.familia,
+    rotulo: grupo.rotulo,
+    carros: grupo.carros.map((carro) => ({
+      carroId: carro.id,
+      placa: carro.placa,
+      modelo: carro.modelo,
+      anoMod: carro.anoMod,
+      hodometro: carro.hodometro,
+      preco: carro.preco,
+      fotos: porId.get(carro.id)?.tirou_fotos ?? false
+    }))
+  }));
 
   // Capas só dos parados (a lista que aparece).
   const capaPorCarro = new Map(estoque.map((carro) => [carro.id, carro.foto_capa_id]));

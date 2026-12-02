@@ -16,6 +16,13 @@ import {
   toEditable
 } from "@/components/ui-grid/value-format";
 
+import {
+  limitarColunasNaFolha,
+  limitarLinhasPorBloco,
+  type BlocoCompacto,
+  type RelatorioCompacto
+} from "@/lib/domain/relatorios/compacto";
+
 type PrintRow = Record<string, unknown>;
 
 export type PrintSortRule = {
@@ -259,11 +266,8 @@ export type PrintHtmlOptions = {
   timeZone?: string;
 };
 
-/**
- * HTML completo da impressão (o mesmo do botão de impressão do grid). Puro: roda no
- * navegador (executePrintJob) e no servidor (PDF do estoque pelo WhatsApp).
- */
-export function buildPrintableHtml(params: ExecutePrintJobParams, options: PrintHtmlOptions = {}): string {
+/** Linhas ordenadas, seções e destaques: a mesma montagem para o layout padrão e o compacto. */
+export function preparePrintSections(params: ExecutePrintJobParams) {
   if (params.columns.length === 0) {
     throw new Error("Selecione ao menos uma coluna para imprimir.");
   }
@@ -273,13 +277,6 @@ export function buildPrintableHtml(params: ExecutePrintJobParams, options: Print
 
   const sections: PrintSection[] = [];
   const baseTitle = params.title.trim();
-  const printedAtDate = options.now ?? new Date();
-  const printedAt = `${printedAtDate.toLocaleDateString("pt-BR", { timeZone: options.timeZone })} - ${printedAtDate.toLocaleTimeString("pt-BR", {
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-    timeZone: options.timeZone
-  })}`;
   const sortedRows = [...params.rows];
   const sectionColumn = params.sectionColumn ?? "";
   const sectionValues = params.sectionValues ?? [];
@@ -375,6 +372,23 @@ export function buildPrintableHtml(params: ExecutePrintJobParams, options: Print
     }
   }
 
+  return { baseTitle, sortedRows, sections, sortRules, sortLabelFor, sectionColumn, totalLabel, rowHighlightMatches, highlightRules, highlightOpacityPercent };
+}
+
+/**
+ * HTML completo da impressão (o mesmo do botão de impressão do grid). Puro: roda no
+ * navegador (executePrintJob) e no servidor (PDF do estoque pelo WhatsApp).
+ */
+export function buildPrintableHtml(params: ExecutePrintJobParams, options: PrintHtmlOptions = {}): string {
+  const { baseTitle, sortedRows, sections, sortRules, sortLabelFor, sectionColumn, totalLabel, rowHighlightMatches, highlightRules, highlightOpacityPercent } =
+    preparePrintSections(params);
+  const printedAtDate = options.now ?? new Date();
+  const printedAt = `${printedAtDate.toLocaleDateString("pt-BR", { timeZone: options.timeZone })} - ${printedAtDate.toLocaleTimeString("pt-BR", {
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    timeZone: options.timeZone
+  })}`;
   const sortIndexesHtml =
     sortRules.length > 0
       ? `<div class="print-section-indexes">${sortRules
@@ -783,6 +797,44 @@ export function buildPrintableHtml(params: ExecutePrintJobParams, options: Print
     </html>`;
 }
 
+export type PendingPrintWindow = { write: (html: string) => void; fail: (message: string) => void };
+
+/**
+ * Abre a janela de impressão JÁ (no clique: depois de um `await` o navegador
+ * bloqueia o pop-up) e escreve o HTML quando ele ficar pronto.
+ */
+export function openPendingPrintWindow(loadingText = "Montando a impressão…"): PendingPrintWindow {
+  const printWindow = window.open("", "_blank");
+  if (!printWindow) {
+    throw new Error("Nao foi possivel abrir a janela de impressao. Libere os pop-ups deste site.");
+  }
+  try {
+    printWindow.opener = null;
+  } catch {
+    // Navegadores que expõem opener como somente leitura.
+  }
+  printWindow.document.open();
+  printWindow.document.write(
+    `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>Impressão</title></head><body style="font-family:Segoe UI,Arial,sans-serif;padding:24px;color:#475569">${escapeHtml(loadingText)}</body></html>`
+  );
+  printWindow.document.close();
+
+  return {
+    write(html: string) {
+      printWindow.document.open();
+      printWindow.document.write(html);
+      printWindow.document.close();
+      window.setTimeout(() => {
+        printWindow.focus();
+        printWindow.print();
+      }, 300);
+    },
+    fail(message: string) {
+      printWindow.document.body.textContent = message;
+    }
+  };
+}
+
 export async function executePrintJob(params: ExecutePrintJobParams) {
   const printableHtml = buildPrintableHtml(params);
   const printWindow = window.open("", "_blank");
@@ -837,4 +889,52 @@ export async function executePreparedPrintJob(params: ExecutePreparedPrintJobPar
     highlightOpacityPercent: params.highlightOpacityPercent,
     resolveValue: params.resolveValue
   });
+}
+
+export type CompactPrintOptions = Pick<RelatorioCompacto, "colunasNaFolha" | "linhasPorBloco" | "orientacao">;
+
+/**
+ * A mesma impressão do grid (colunas, ordem, separação, destaques) no LAYOUT
+ * COMPACTO do Playground: cada seção vira um bloco "N Valor" e os blocos fluem
+ * em colunas na folha. Opcional — o layout padrão continua o de sempre.
+ */
+export function buildCompactPrintReport(params: ExecutePrintJobParams, options: CompactPrintOptions): RelatorioCompacto {
+  const { baseTitle, sortedRows, sections, sectionColumn, totalLabel, rowHighlightMatches, highlightRules, highlightOpacityPercent } =
+    preparePrintSections(params);
+  const prefixo = `${baseTitle} - `;
+
+  const blocos: BlocoCompacto[] = sections
+    .filter((section) => section.rows.length > 0)
+    .map((section) => {
+      const celulas = section.rows.map((row) => section.columns.map((column) => toDisplay(params.resolveValue(row, column.key), column.key)));
+      // A coluna de texto mais longo ocupa a sobra (e corta com "…").
+      const maiorTexto = section.columns.map((_, index) => Math.max(0, ...celulas.map((linha) => linha[index]?.length ?? 0)));
+      const expandir = maiorTexto.indexOf(Math.max(...maiorTexto));
+      const titulo = section.title.startsWith(prefixo) ? section.title.slice(prefixo.length) : section.title;
+      return {
+        titulo: sectionColumn ? `${section.rows.length} ${titulo}` : `${titulo} (${section.rows.length})`,
+        colunas: section.columns.map((column, index) => ({
+          label: column.label,
+          expandir: index === expandir,
+          alinhar: section.rows.some((row) => typeof row[column.key] === "number") ? ("direita" as const) : undefined
+        })),
+        linhas: section.rows.map((row, index) => {
+          const match = rowHighlightMatches.get(row)?.[0];
+          return {
+            celulas: celulas[index],
+            destaque: match ? mixHexColorWithWhite(sanitizeColorHex(match.color, "#94a3b8"), highlightOpacityPercent / 100) : null
+          };
+        })
+      };
+    });
+
+  return {
+    titulo: baseTitle,
+    resumo: [totalLabel(sortedRows.length)],
+    blocos,
+    colunasNaFolha: limitarColunasNaFolha(options.colunasNaFolha),
+    linhasPorBloco: limitarLinhasPorBloco(options.linhasPorBloco),
+    orientacao: options.orientacao === "paisagem" ? "paisagem" : "retrato",
+    legenda: highlightRules.map((rule) => ({ cor: mixHexColorWithWhite(rule.color, highlightOpacityPercent / 100), label: rule.label }))
+  };
 }

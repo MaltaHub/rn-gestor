@@ -6,6 +6,8 @@ import { fetchResumoGerente } from "@/components/vendedor/gerente/api";
 import { dia, dias, dinheiro, dinheiroCurto, momento, numero } from "@/components/vendedor/gerente/format";
 import { BarrasHorizontais, ColunasMensais } from "@/components/vendedor/gerente/graficos";
 import { ListaMovimentos, useMovimentos } from "@/components/vendedor/gerente/movimentacoes";
+import { FotosCard, RepetidosCard } from "@/components/vendedor/gerente/repetidos-fotos";
+import { imprimirRelatorio, type RelatorioPronto } from "@/components/shared/relatorios";
 import { Icon } from "@/components/vendedor/ui/icons";
 import { VeiculoThumb } from "@/components/vendedor/veiculos/veiculos-ui";
 import styles from "@/components/vendedor/gerente/gerente.module.css";
@@ -55,6 +57,18 @@ export function VisaoGeral({
   const [recarga, setRecarga] = useState(0);
   const [medida, setMedida] = useState<"quantidade" | "faturamento">("quantidade");
   const recentes = useMovimentos(auth, "todos");
+  const [imprimindo, setImprimindo] = useState<RelatorioPronto | null>(null);
+
+  async function imprimir(id: RelatorioPronto) {
+    setImprimindo(id);
+    try {
+      await imprimirRelatorio(auth, id);
+    } catch (err) {
+      setErro(err instanceof Error ? err.message : "Falha ao montar o relatório.");
+    } finally {
+      setImprimindo(null);
+    }
+  }
 
   useEffect(() => {
     const controller = new AbortController();
@@ -101,6 +115,10 @@ export function VisaoGeral({
               {dia(resumo.intervalo.de)} a {dia(resumo.intervalo.ate)} · comparado com {dia(resumo.intervaloAnterior.de)} a {dia(resumo.intervaloAnterior.ate)}
             </span>
           ) : null}
+          <button type="button" className={styles.btnGhost} onClick={() => void imprimir("documentos")} disabled={imprimindo !== null} data-testid="gerente-imprimir-documentos" title="Imprimir os documentos (envelopes na loja)">
+            <Icon name="printer" size={15} />
+            <span className={styles.hideSm}>{imprimindo === "documentos" ? "Montando…" : "Documentos"}</span>
+          </button>
           <button type="button" className={styles.btnGhost} onClick={() => setRecarga((n) => n + 1)} disabled={carregando} title="Atualizar as métricas">
             <Icon name="refresh" size={15} />
             <span className={styles.hideSm}>Atualizar</span>
@@ -134,7 +152,7 @@ export function VisaoGeral({
             <h3 className={styles.secTitle}>Estoque agora</h3>
             <div className={styles.kpis}>
               <Kpi rotulo="Na vitrine" valor={numero(resumo.estoque.vitrine)} testId="gerente-kpi-vitrine">
-                {resumo.estoque.semPreco > 0 ? `${resumo.estoque.semPreco} sem preço` : `${numero(resumo.estoque.emEstoque)} em estoque no total`}
+                {[resumo.estoque.semPreco > 0 ? `${resumo.estoque.semPreco} sem preço` : null, `${resumo.fotos.semFoto.length} sem foto`].filter(Boolean).join(" · ")}
               </Kpi>
               <Kpi rotulo="Valor da vitrine" valor={dinheiro(resumo.estoque.valorVitrine)}>
                 pelo preço de venda
@@ -151,6 +169,8 @@ export function VisaoGeral({
             </div>
 
             <div className={styles.cols}>
+              <RepetidosCard grupos={resumo.repetidos} onAbrirCarro={onAbrirCarro} onImprimir={() => void imprimir("repetidos")} imprimindo={imprimindo === "repetidos"} />
+              <FotosCard fotos={resumo.fotos} onAbrirCarro={onAbrirCarro} />
               <section className={`${styles.card} ${styles.span2}`}>
                 <header className={styles.cardHead}>
                   <div>

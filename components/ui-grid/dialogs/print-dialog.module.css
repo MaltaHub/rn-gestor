@@ -21,3 +21,18 @@
     height: calc(100dvh - 110px);
   }
 }
+
+/* Barra de templates com os relatórios prontos em cima: 3 faixas (cabeça, relatórios, templates). */
+.sidebarComRelatorios {
+  grid-template-rows: auto auto minmax(0, 1fr) !important;
+}
+
+.relatorios {
+  border-bottom: 1px solid #e7eef8;
+}
+
+.layoutHint {
+  margin: 8px 0 0;
+  color: #667085;
+  font-size: 0.8rem;
+}

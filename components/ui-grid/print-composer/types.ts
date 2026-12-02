@@ -29,6 +29,11 @@ export type PrintTemplateConfig = {
   includeOthers: boolean;
   highlightOpacityPercent: number;
   highlightRules: PrintHighlightRule[];
+  /** Ausente = layout padrão (templates antigos). */
+  layout?: "padrao" | "compacto";
+  compactColumns?: number;
+  compactRowsPerBlock?: number;
+  orientation?: "retrato" | "paisagem";
 };
 
 export type PrintTemplate = {

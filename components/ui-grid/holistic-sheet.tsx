@@ -13,7 +13,9 @@ import {
   type HolisticChooserOption
 } from "@/components/ui-grid/sheet-chrome";
 import {
+  buildCompactPrintReport,
   executePreparedPrintJob,
+  openPendingPrintWindow,
   filterRowsByPrintFilters,
   matchesPrintHighlightRule,
   type PrintSortRule
@@ -160,6 +162,8 @@ import {
   withDefaultRelationDisplay
 } from "@/components/ui-grid/core/grid-rules";
 import { isNullableColumn } from "@/components/ui-grid/core/relations";
+import { imprimirRelatorio, type RelatorioPronto } from "@/components/shared/relatorios";
+import { buildCompactPrintHtml, limitarColunasNaFolha, limitarLinhasPorBloco } from "@/lib/domain/relatorios/compacto";
 import {
   describeForeignColumn,
   foreignAnchorColumn,
@@ -413,6 +417,7 @@ export function HolisticSheet({
   } = useGridDrawerState();
   // TEMP(domínio: ações de impressão)
   const printExport = useGridPrintExport();
+  const [relatorioBusy, setRelatorioBusy] = useState<RelatorioPronto | null>(null);
   const {
     printDialogOpen,
     setPrintDialogOpen,
@@ -444,6 +449,14 @@ export function HolisticSheet({
     setPrintHighlightOpacityPercent,
     printHighlightRules,
     setPrintHighlightRules,
+    printLayout,
+    setPrintLayout,
+    printCompactColumns,
+    setPrintCompactColumns,
+    printCompactRows,
+    setPrintCompactRows,
+    printOrientation,
+    setPrintOrientation,
     printSubmitting,
     setPrintSubmitting,
     setPrintError,
@@ -2566,6 +2579,10 @@ export function HolisticSheet({
     setPrintIncludeOthers(true);
     setPrintHighlightOpacityPercent(DEFAULT_PRINT_HIGHLIGHT_OPACITY_PERCENT);
     setPrintHighlightRules([]);
+    setPrintLayout("padrao");
+    setPrintCompactColumns(2);
+    setPrintCompactRows(40);
+    setPrintOrientation("retrato");
     setPrintAnchorFilter(null);
     setPrintError(null);
     setPrintSubmitting(false);
@@ -2614,6 +2631,10 @@ export function HolisticSheet({
     setPrintIncludeOthers(cfg.includeOthers ?? true);
     setPrintHighlightOpacityPercent(cfg.highlightOpacityPercent ?? DEFAULT_PRINT_HIGHLIGHT_OPACITY_PERCENT);
     setPrintHighlightRules(Array.isArray(cfg.highlightRules) ? cfg.highlightRules : []);
+    setPrintLayout(cfg.layout === "compacto" ? "compacto" : "padrao");
+    setPrintCompactColumns(limitarColunasNaFolha(cfg.compactColumns ?? 2));
+    setPrintCompactRows(limitarLinhasPorBloco(cfg.compactRowsPerBlock ?? 40));
+    setPrintOrientation(cfg.orientation === "paisagem" ? "paisagem" : "retrato");
     setPrintAnchorFilter(template.anchor_filter ?? null);
     setPrintActiveTemplateId(template.id);
     printActiveTemplateRef.current = template;
@@ -2648,7 +2669,11 @@ export function HolisticSheet({
       sectionValues: printSectionValues,
       includeOthers: printIncludeOthers,
       highlightOpacityPercent: printHighlightOpacityPercent,
-      highlightRules: printHighlightRules
+      highlightRules: printHighlightRules,
+      layout: printLayout,
+      compactColumns: printCompactColumns,
+      compactRowsPerBlock: printCompactRows,
+      orientation: printOrientation
     };
   }
 
@@ -4414,6 +4439,19 @@ export function HolisticSheet({
     }
   }
 
+  // Relatórios prontos (REPETIDOS / DOCUMENTOS): o servidor monta com os dados de agora.
+  async function handlePrintRelatorio(id: RelatorioPronto) {
+    setRelatorioBusy(id);
+    setPrintError(null);
+    try {
+      await imprimirRelatorio(requestAuth, id);
+    } catch (err) {
+      setPrintError(err instanceof Error ? err.message : "Falha ao montar o relatório.");
+    } finally {
+      setRelatorioBusy(null);
+    }
+  }
+
   async function handleGeneratePrint(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (printSubmitting) return;
@@ -4459,7 +4497,7 @@ export function HolisticSheet({
     setPrintError(null);
 
     try {
-      await executePreparedPrintJob({
+      const jobParams = {
         title: printTitle.trim() || activeSheet.label,
         rows: sourceRows,
         filters: effectivePrintFilters,
@@ -4485,7 +4523,17 @@ export function HolisticSheet({
         highlightRules: normalizedHighlightRules,
         highlightOpacityPercent: printHighlightOpacityPercent,
         resolveValue: resolveEffectivePrintValue
-      });
+      };
+      if (printLayout === "compacto") {
+        // Layout do Playground (blocos em colunas): opção, o padrão segue igual.
+        const report = buildCompactPrintReport(
+          { ...jobParams, rows: filterRowsByPrintFilters(jobParams.rows, jobParams.filters) },
+          { colunasNaFolha: printCompactColumns, linhasPorBloco: printCompactRows, orientacao: printOrientation }
+        );
+        openPendingPrintWindow().write(buildCompactPrintHtml(report));
+      } else {
+        await executePreparedPrintJob(jobParams);
+      }
       setPrintDialogOpen(false);
     } catch (err) {
       setPrintError(err instanceof Error ? err.message : "Falha ao gerar impressao.");
@@ -4839,6 +4887,10 @@ export function HolisticSheet({
       includeOthers: printIncludeOthers,
       highlightOpacityPercent: printHighlightOpacityPercent,
       highlightRules: printHighlightRules,
+      layout: printLayout,
+      compactColumns: printCompactColumns,
+      compactRowsPerBlock: printCompactRows,
+      orientation: printOrientation,
       anchorFilter: printAnchorFilter
     });
   }, [
@@ -4856,6 +4908,10 @@ export function HolisticSheet({
     printIncludeOthers,
     printHighlightOpacityPercent,
     printHighlightRules,
+    printLayout,
+    printCompactColumns,
+    printCompactRows,
+    printOrientation,
     printAnchorFilter
   ]);
 
@@ -6938,6 +6994,8 @@ export function HolisticSheet({
         removePrintHighlightRule={removePrintHighlightRule}
         openPrintFilterPopover={openPrintFilterPopover}
         closePrintFilterPopover={closePrintFilterPopover}
+        onPrintRelatorio={hasRequiredRole(role, "SECRETARIO") ? (id) => void handlePrintRelatorio(id) : undefined}
+        relatorioBusy={relatorioBusy}
       />
       <BulkSelectDialog
         open={bulkSelectDialogOpen}

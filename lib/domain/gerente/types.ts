@@ -46,6 +46,13 @@ export type CarroParado = {
   coverUrl: string | null;
 };
 
+/** Grupo de repetidos (1ª palavra do modelo, 2+ disponíveis) para a tela do gerente. */
+export type GrupoRepetidoResumo = {
+  familia: string;
+  rotulo: string;
+  carros: Array<{ carroId: string; placa: string; modelo: string | null; anoMod: number | null; hodometro: number | null; preco: number | null; fotos: boolean }>;
+};
+
 export type ResumoGerente = {
   periodo: PeriodoResumo;
   intervalo: IntervaloDias;
@@ -67,6 +74,9 @@ export type ResumoGerente = {
   };
   idade: FaixaIdade[];
   parados: CarroParado[];
+  /** Fotos da vitrine (carros.tirou_fotos), mais antigos primeiro. */
+  fotos: { semFoto: CarroParado[]; comFoto: CarroParado[] };
+  repetidos: GrupoRepetidoResumo[];
   porVendedor: ResumoVendedor[];
   porForma: ResumoForma[];
   /** 12 meses, o atual por último. */

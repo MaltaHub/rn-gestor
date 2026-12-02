@@ -4,6 +4,10 @@ import type { PrintHighlightRule } from "@/components/ui-grid/print-highlights";
 import type { PrintSortRule } from "@/components/ui-grid/print-job";
 import type { PrintScope, PrintSortDirection, SheetKey } from "@/components/ui-grid/types";
 
+/** Layout da impressão: o padrão do grid ou o compacto (blocos em colunas, estilo Playground). */
+export type PrintLayout = "padrao" | "compacto";
+export type PrintOrientation = "retrato" | "paisagem";
+
 export type PrintFilterPopoverPosition = {
   top: number;
   left: number;
@@ -26,6 +30,10 @@ export function useGridPrintExport() {
   const [printIncludeOthers, setPrintIncludeOthers] = useState(true);
   const [printHighlightOpacityPercent, setPrintHighlightOpacityPercent] = useState(DEFAULT_PRINT_HIGHLIGHT_OPACITY_PERCENT);
   const [printHighlightRules, setPrintHighlightRules] = useState<PrintHighlightRule[]>([]);
+  const [printLayout, setPrintLayout] = useState<PrintLayout>("padrao");
+  const [printCompactColumns, setPrintCompactColumns] = useState(2);
+  const [printCompactRows, setPrintCompactRows] = useState(40);
+  const [printOrientation, setPrintOrientation] = useState<PrintOrientation>("retrato");
   const [printSubmitting, setPrintSubmitting] = useState(false);
   const [quickPrintSubmitting, setQuickPrintSubmitting] = useState(false);
   const [printError, setPrintError] = useState<string | null>(null);
@@ -70,6 +78,14 @@ export function useGridPrintExport() {
     setPrintHighlightOpacityPercent,
     printHighlightRules,
     setPrintHighlightRules,
+    printLayout,
+    setPrintLayout,
+    printCompactColumns,
+    setPrintCompactColumns,
+    printCompactRows,
+    setPrintCompactRows,
+    printOrientation,
+    setPrintOrientation,
     printSubmitting,
     setPrintSubmitting,
     quickPrintSubmitting,

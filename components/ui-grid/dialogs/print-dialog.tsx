@@ -95,6 +95,8 @@ type PrintDialogProps = {
   removePrintHighlightRule: HighlightEditorProps["onRemove"];
   openPrintFilterPopover: (column: string) => void;
   closePrintFilterPopover: () => void;
+  onPrintRelatorio?: SidebarProps["onPrintRelatorio"];
+  relatorioBusy?: SidebarProps["relatorioBusy"];
 };
 
 export function PrintDialog({
@@ -131,7 +133,9 @@ export function PrintDialog({
   updatePrintHighlightRule,
   removePrintHighlightRule,
   openPrintFilterPopover,
-  closePrintFilterPopover
+  closePrintFilterPopover,
+  onPrintRelatorio,
+  relatorioBusy
 }: PrintDialogProps) {
   const {
     printDialogOpen,
@@ -157,6 +161,14 @@ export function PrintDialog({
     printHighlightOpacityPercent,
     setPrintHighlightOpacityPercent,
     printHighlightRules,
+    printLayout,
+    setPrintLayout,
+    printCompactColumns,
+    setPrintCompactColumns,
+    printCompactRows,
+    setPrintCompactRows,
+    printOrientation,
+    setPrintOrientation,
     printSubmitting,
     printError,
     setPrintError
@@ -209,6 +221,8 @@ export function PrintDialog({
           onClickNew={handleClickNewTemplate}
           onClickReset={handleClickResetComposer}
           onClickDelete={() => void handleClickDeleteTemplate()}
+          onPrintRelatorio={onPrintRelatorio}
+          relatorioBusy={relatorioBusy}
         />
         <form className="print-composer-main" onSubmit={handleGeneratePrint}>
           {printAnchorPopoverOpen ? (
@@ -255,6 +269,51 @@ export function PrintDialog({
                 </select>
               </label>
             </div>
+
+            <section className="sheet-dialog-section" data-testid="print-layout-section">
+              <div className="sheet-dialog-grid">
+                <label className="sheet-form-field">
+                  <span>Layout</span>
+                  <select value={printLayout} onChange={(event) => setPrintLayout(event.target.value === "compacto" ? "compacto" : "padrao")} data-testid="print-layout">
+                    <option value="padrao">Padrão</option>
+                    <option value="compacto">Compacto (estilo Playground)</option>
+                  </select>
+                </label>
+                <label className="sheet-form-field">
+                  <span>Folha</span>
+                  <select value={printOrientation} onChange={(event) => setPrintOrientation(event.target.value === "paisagem" ? "paisagem" : "retrato")} data-testid="print-orientation" disabled={printLayout !== "compacto"}>
+                    <option value="retrato">Em pé (retrato)</option>
+                    <option value="paisagem">Deitada (paisagem)</option>
+                  </select>
+                </label>
+                {printLayout === "compacto" ? (
+                  <>
+                    <label className="sheet-form-field">
+                      <span>Blocos lado a lado</span>
+                      <select value={printCompactColumns} onChange={(event) => setPrintCompactColumns(Number(event.target.value))} data-testid="print-compact-columns">
+                        {[1, 2, 3, 4].map((n) => (
+                          <option key={n} value={n}>{n}</option>
+                        ))}
+                      </select>
+                    </label>
+                    <label className="sheet-form-field">
+                      <span>Linhas por bloco</span>
+                      <input
+                        type="number"
+                        min={5}
+                        max={200}
+                        value={printCompactRows}
+                        onChange={(event) => setPrintCompactRows(Number(event.target.value) || 40)}
+                        data-testid="print-compact-rows"
+                      />
+                    </label>
+                  </>
+                ) : null}
+              </div>
+              {printLayout === "compacto" ? (
+                <p className={composer.layoutHint}>Cada valor de “Separar por” vira um bloco com a contagem; blocos longos são cortados e continuam ao lado.</p>
+              ) : null}
+            </section>
 
             <section className="sheet-dialog-section">
               <div className="sheet-dialog-section-head">

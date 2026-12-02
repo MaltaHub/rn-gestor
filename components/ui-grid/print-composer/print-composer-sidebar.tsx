@@ -1,6 +1,8 @@
 "use client";
 
 import type { PrintTemplate } from "@/components/ui-grid/print-composer/types";
+import composer from "@/components/ui-grid/dialogs/print-dialog.module.css";
+import { RELATORIOS_PRONTOS, type RelatorioPronto } from "@/components/shared/relatorios";
 
 export type PrintComposerSidebarProps = {
   templates: PrintTemplate[];
@@ -13,6 +15,9 @@ export type PrintComposerSidebarProps = {
   onClickNew: () => void;
   onClickReset: () => void;
   onClickDelete: () => void;
+  /** Relatórios prontos (REPETIDOS, DOCUMENTOS): montados no servidor, layout compacto. */
+  onPrintRelatorio?: (id: RelatorioPronto) => void;
+  relatorioBusy?: RelatorioPronto | null;
 };
 
 export function PrintComposerSidebar(props: PrintComposerSidebarProps) {
@@ -26,11 +31,13 @@ export function PrintComposerSidebar(props: PrintComposerSidebarProps) {
     onSelectTemplate,
     onClickNew,
     onClickReset,
-    onClickDelete
+    onClickDelete,
+    onPrintRelatorio,
+    relatorioBusy = null
   } = props;
 
   return (
-    <aside className="print-composer-sidebar" data-testid="print-composer-sidebar">
+    <aside className={`print-composer-sidebar ${onPrintRelatorio ? composer.sidebarComRelatorios : ""}`} data-testid="print-composer-sidebar">
       <div className="print-composer-sidebar-head">
         <div className="print-composer-sidebar-actions">
           <button
@@ -74,6 +81,26 @@ export function PrintComposerSidebar(props: PrintComposerSidebarProps) {
           data-testid="print-composer-title-input"
         />
       </div>
+
+      {onPrintRelatorio ? (
+        <div className={`print-composer-template-list ${composer.relatorios}`} data-testid="print-relatorios">
+          <p className="print-composer-template-empty">Relatórios prontos</p>
+          {RELATORIOS_PRONTOS.map((relatorio) => (
+            <button
+              key={relatorio.id}
+              type="button"
+              className="print-composer-template-item"
+              onClick={() => onPrintRelatorio(relatorio.id)}
+              disabled={relatorioBusy !== null}
+              title={relatorio.descricao}
+              data-testid={`print-relatorio-${relatorio.id}`}
+            >
+              <span className="print-composer-template-title">{relatorio.label}</span>
+              <span className="print-composer-template-meta">{relatorioBusy === relatorio.id ? "montando…" : "layout compacto"}</span>
+            </button>
+          ))}
+        </div>
+      ) : null}
 
       <div className="print-composer-template-list" data-testid="print-composer-template-list">
         {loading && templates.length === 0 ? (

@@ -2028,6 +2028,57 @@ test("aplica alteracao em massa em uma coluna das linhas selecionadas", async ({
   await expect(page.getByTestId("cell-carros-1-cor")).toContainText("azul");
 });
 
+test("impressao no layout compacto monta um bloco por secao e o padrao continua o de sempre", async ({ page }) => {
+  await installPrintCapture(page);
+  await openApp(page);
+
+  await (await menuItem(page, "action-print-table")).click();
+  await expect(page.getByTestId("print-layout")).toHaveValue("padrao");
+  await page.getByTestId("print-layout").selectOption("compacto");
+  await page.getByTestId("print-orientation").selectOption("paisagem");
+  await page.getByTestId("print-compact-columns").selectOption("3");
+  await page.getByTestId("print-title").fill("Compacta QA");
+  await page.getByTestId("print-columns-clear").click();
+  await page.getByTestId("print-column-toggle-placa").check();
+  await page.getByTestId("print-section-column").selectOption("local");
+  await page.getByTestId("print-sections-select-all").click();
+  await page.getByTestId("print-submit").click();
+
+  await page.waitForFunction(() => (window as unknown as { __printCapture: { printed: boolean } }).__printCapture.printed);
+  const html = await page.evaluate(() => (window as unknown as { __printCapture: { html: string } }).__printCapture.html);
+  expect(html).toContain("size: A4 landscape");
+  expect(html.match(/class="coluna"/g)).toHaveLength(3);
+  expect(html).toMatch(/class="titulo"><th colspan="1">\d+ Loja 1</);
+  expect(html).toContain("ABC1234");
+  expect(html).not.toContain("print-section-head");
+});
+
+test("relatorio pronto REPETIDOS imprime o que a API montou", async ({ page }) => {
+  await installPrintCapture(page);
+  await page.route("**/api/v1/relatorios/repetidos", (route) =>
+    route.fulfill({
+      json: {
+        data: {
+          titulo: "Repetidos",
+          resumo: ["2 repetidos em 1 grupos"],
+          blocos: [{ titulo: "2 Onix", colunas: [{ label: "Placa" }], linhas: [{ celulas: ["ONX1A11"] }, { celulas: ["ONX2B22"] }] }],
+          colunasNaFolha: 2,
+          linhasPorBloco: 40,
+          orientacao: "paisagem"
+        }
+      }
+    })
+  );
+  await openApp(page);
+
+  await (await menuItem(page, "action-print-table")).click();
+  await page.getByTestId("print-relatorio-repetidos").click();
+  await page.waitForFunction(() => (window as unknown as { __printCapture: { printed: boolean } }).__printCapture.printed);
+  const html = await page.evaluate(() => (window as unknown as { __printCapture: { html: string } }).__printCapture.html);
+  expect(html).toContain("2 Onix");
+  expect(html).toContain("ONX2B22");
+});
+
 test("gera html de impressao com secoes tratadas e outros", async ({ page }) => {
   await installPrintCapture(page);
 
