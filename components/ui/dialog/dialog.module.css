@@ -575,6 +575,22 @@
   color: var(--dlg-text);
 }
 
+/* Pop-up lateral: encostado à direita, na altura toda (no celular vira a folha de baixo). */
+@media (min-width: 721px) {
+  .overlay[data-side] {
+    place-items: stretch end;
+    padding: 0;
+  }
+
+  .dialog[data-side] {
+    width: min(520px, 100%);
+    height: 100dvh;
+    max-height: none;
+    border-width: 0 0 0 1px;
+    border-radius: 0;
+  }
+}
+
 /* Celular: o form ocupa a tela (folha de baixo), sem cortar nada. */
 @media (max-width: 720px) {
   .overlay {

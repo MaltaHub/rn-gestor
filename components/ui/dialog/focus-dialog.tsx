@@ -82,6 +82,8 @@ export function FocusDialog(props: {
   /** Avisado quando o usuário mexe em qualquer campo (para confirmar descarte). */
   onFieldChange?: () => void;
   bodyClassName?: string;
+  /** Flutua encostado à direita, na altura toda (pop-up lateral). */
+  side?: boolean;
   /** Acopla ao lado do conteúdo em vez de flutuar (o pai é uma linha flex). */
   dock?: FocusDialogDock;
 }) {
@@ -313,6 +315,7 @@ export function FocusDialog(props: {
       style={{ zIndex }}
       data-testid={props.overlayTestId}
       data-top={isTop ? "true" : undefined}
+      data-side={props.side ? "true" : undefined}
       onMouseDown={(event) => {
         if (event.target !== event.currentTarget) return;
         if (isTop && props.closeOnBackdrop !== false && !busy) onClose();
@@ -324,6 +327,7 @@ export function FocusDialog(props: {
         }}
         className={styles.dialog}
         data-size={props.size ?? "md"}
+        data-side={props.side ? "true" : undefined}
         data-tone={props.tone ?? "default"}
         role="dialog"
         aria-modal="true"

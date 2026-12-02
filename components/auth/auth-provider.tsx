@@ -5,7 +5,7 @@ import type { AuthChangeEvent, Session } from "@supabase/supabase-js";
 import { ApiClientError, fetchCurrentActor } from "@/components/ui-grid/api";
 import { registerTokenRefresher } from "@/lib/api/http-client";
 import { getDevActorAuthUserId, type CurrentActor, type Role, type SessionStatus } from "@/lib/domain/auth-session";
-import { ROLE_ORDER } from "@/lib/domain/access";
+import { inicioDoCargo, PAPEL_TESTE_COOKIE, ROLE_ORDER } from "@/lib/domain/access";
 import { PASSWORD_RECOVERY_PATH } from "@/lib/domain/password-policy";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { syncBrowserSessionHint } from "@/lib/supabase/session-hint";
@@ -38,6 +38,8 @@ type AuthActions = {
   requestPasswordReset: (email: string) => Promise<void>;
   updatePassword: (newPassword: string) => Promise<void>;
   changePassword: (params: { currentPassword: string; newPassword: string }) => Promise<void>;
+  /** Só o administrador: testa o app com outro cargo (null = volta a administrador). */
+  testarCargo: (role: Role | null) => void;
 };
 
 const SessionStateContext = createContext<SessionState | null>(null);
@@ -138,6 +140,13 @@ function writeCachedActor(actor: CurrentActor) {
 function clearCachedActor() {
   if (typeof window === "undefined") return;
   window.localStorage.removeItem(ACTOR_CACHE_KEY);
+}
+
+function gravarPapelTeste(role: Role | null) {
+  const secure = window.location.protocol === "https:" ? "; Secure" : "";
+  document.cookie = role
+    ? `${PAPEL_TESTE_COOKIE}=${role}; Path=/; SameSite=Lax${secure}`
+    : `${PAPEL_TESTE_COOKIE}=; Path=/; Max-Age=0; SameSite=Lax${secure}`;
 }
 
 function buildDevActor(role: Role): CurrentActor {
@@ -601,9 +610,16 @@ function useAuthActions(state: ReturnType<typeof useActorProfile>): AuthActions 
         setActor(null);
         setAccessToken(null);
         clearCachedActor();
+        gravarPapelTeste(null);
         setProfileState("idle");
         syncBrowserSessionHint(null);
         await supabase.auth.signOut();
+      },
+      testarCargo(role) {
+        gravarPapelTeste(role);
+        clearCachedActor();
+        // Recarrega tudo: nada do cargo anterior fica em memória.
+        window.location.assign(inicioDoCargo(role ?? "ADMINISTRADOR"));
       },
       enableDevMode(role) {
         setDevRole(role);

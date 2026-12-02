@@ -2,16 +2,20 @@ import type { NextRequest } from "next/server";
 import { ApiHttpError } from "@/lib/api/errors";
 import {
   isApprovedAccessStatus,
+  precisaTocarLogin,
   resolveAccessProfileForAuthUser,
   touchAccessProfileLogin
 } from "@/lib/api/access-users";
 import { getSupabaseAdmin } from "@/lib/api/supabase-admin";
-import { hasRequiredRole, parseAppRole, type AppRole } from "@/lib/domain/access";
+import { hasRequiredRole, PAPEL_TESTE_COOKIE, papelEfetivo, parseAppRole, type AppRole } from "@/lib/domain/access";
 export type SupportedRole = AppRole;
 
 export type ActorContext = {
   authUserId: string | null;
+  /** Cargo que vale (o administrador pode estar testando outro). */
   role: SupportedRole;
+  /** Cargo gravado no cadastro. */
+  realRole?: SupportedRole;
   status: string;
   userId: string | null;
   userName: string;
@@ -96,11 +100,14 @@ export async function getActorContext(req: NextRequest): Promise<ActorContext> {
     });
   }
 
-  await touchAccessProfileLogin(supabase, profile.id).catch(() => undefined);
+  if (precisaTocarLogin(profile.ultimo_login)) {
+    await touchAccessProfileLogin(supabase, profile.id).catch(() => undefined);
+  }
 
   return {
     authUserId,
-    role,
+    role: papelEfetivo(role, req.cookies.get(PAPEL_TESTE_COOKIE)?.value),
+    realRole: role,
     status: profile.status,
     userId: profile.id,
     userName: profile.nome,

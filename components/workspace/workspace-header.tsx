@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import type { ReactNode } from "react";
 import type { CurrentActor } from "@/components/ui-grid/types";
-import { FILES_EXPLORER_MIN_ROLE, hasRequiredRole } from "@/lib/domain/access";
+import { FILES_EXPLORER_MIN_ROLE, hasRequiredRole, inicioDoCargo } from "@/lib/domain/access";
 import styles from "@/components/workspace/workspace-header.module.css";
 
 type WorkspaceHeaderProps = {
@@ -27,8 +27,10 @@ export function WorkspaceHeader({ actor, title, actions }: WorkspaceHeaderProps)
   const pathname = usePathname();
   const router = useRouter();
   const canAccessAudit = actor.role === "GERENTE" || actor.role === "ADMINISTRADOR";
+  const inicio = inicioDoCargo(actor.role);
   const navItems = [
-    { href: "/", label: "Home" },
+    // A raiz (grid) não é do vendedor nem do gerente.
+    ...(inicio === "/" ? [{ href: "/", label: "Home" }] : []),
     { href: "/playground", label: "Playground" },
     ...(hasRequiredRole(actor.role, FILES_EXPLORER_MIN_ROLE) ? [{ href: "/arquivos", label: "Arquivos" }] : []),
     { href: "/vendedor", label: "Vendedor" },
@@ -59,7 +61,7 @@ export function WorkspaceHeader({ actor, title, actions }: WorkspaceHeaderProps)
             router.back();
             return;
           }
-          router.push("/");
+          router.push(inicio);
         }}
       >
         <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">

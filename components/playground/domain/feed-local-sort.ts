@@ -1,5 +1,5 @@
 import { getGridTableConfig } from "@/lib/api/grid-config";
-import { comparePrintableValues } from "@/components/ui-grid/value-format";
+import { comparePrintableValues, toDisplay } from "@/components/ui-grid/value-format";
 import { normalizeFeedQuery } from "@/components/playground/domain/feed-query";
 import { resolveFeedColumnValue, type PlaygroundFeedDataTarget } from "@/components/playground/domain/feed-data";
 
@@ -35,8 +35,14 @@ export function sortAndPageFeedRows(
     .map((row, indice) => ({ row, indice }))
     .sort((a, b) => {
       for (const rule of query.sort) {
-        const ordem = comparePrintableValues(valor(a.row, rule.column), valor(b.row, rule.column), rule.column);
-        if (ordem !== 0) return rule.dir === "desc" ? -ordem : ordem;
+        const va = valor(a.row, rule.column);
+        const vb = valor(b.row, rule.column);
+        const ordem = comparePrintableValues(va, vb, rule.column);
+        if (ordem === 0) continue;
+        // Vazio fica por último nos dois sentidos (como numa planilha): invertido, ele ia
+        // para o topo da página 1 e sumia dos blocos que mostram a página 2.
+        const temVazio = !toDisplay(va, rule.column).trim() || !toDisplay(vb, rule.column).trim();
+        return rule.dir === "desc" && !temVazio ? -ordem : ordem;
       }
       return a.indice - b.indice; // estável
     })

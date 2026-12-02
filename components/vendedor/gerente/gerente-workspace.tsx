@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useAuthSessionState } from "@/components/auth/auth-provider";
+import { FocusDialog } from "@/components/ui/dialog/focus-dialog";
 import { FichaGerenteView } from "@/components/vendedor/gerente/ficha-gerente";
 import { MovimentacoesView } from "@/components/vendedor/gerente/movimentacoes";
 import { VisaoGeral } from "@/components/vendedor/gerente/visao-geral";
@@ -56,6 +57,8 @@ export function GerenteWorkspace() {
   );
 
   const abrirCarro = useCallback((id: string) => navegar("veiculos", id), [navegar]);
+  // Das outras seções o veículo abre num pop-up lateral, sem sair de onde está.
+  const [painelId, setPainelId] = useState<string | null>(null);
 
   if (!actor || !hasRequiredRole(actor.role, "GERENTE")) {
     return (
@@ -94,10 +97,24 @@ export function GerenteWorkspace() {
         </nav>
       </div>
       <div className={styles.content}>
-        {aba === "geral" ? <VisaoGeral auth={auth} onAbrirCarro={abrirCarro} onVerMovimentos={() => navegar("movimentacoes")} /> : null}
+        {aba === "geral" ? <VisaoGeral auth={auth} onAbrirCarro={setPainelId} onVerMovimentos={() => navegar("movimentacoes")} /> : null}
         {aba === "veiculos" ? <VeiculosView carroId={carroId} onAbrir={abrirCarro} onFechar={() => navegar("veiculos")} /> : null}
-        {aba === "movimentacoes" ? <MovimentacoesView auth={auth} onAbrirCarro={abrirCarro} /> : null}
+        {aba === "movimentacoes" ? <MovimentacoesView auth={auth} onAbrirCarro={setPainelId} /> : null}
       </div>
+      <FocusDialog open={painelId !== null} onClose={() => setPainelId(null)} title="Veículo" side testId="gerente-painel">
+        {painelId ? (
+          <div className={styles.painel}>
+            <FichaGerenteView
+              auth={auth}
+              carroId={painelId}
+              onAbrirNaLista={() => {
+                setPainelId(null);
+                abrirCarro(painelId);
+              }}
+            />
+          </div>
+        ) : null}
+      </FocusDialog>
     </div>
   );
 }

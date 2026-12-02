@@ -128,8 +128,10 @@ test("gerente vê as métricas, abre a ficha de um veículo e as movimentações
   await expect(page.getByTestId("gerente-kpi-vitrine")).toContainText("1");
   await expect(page.getByTestId("gerente-por-vendedor")).toContainText("Ana");
 
-  // Repetidos e fotos da vitrine.
-  await expect(page.getByTestId("gerente-repetido-ONIX")).toContainText("2");
+  // Repetidos: minimizados por padrão; a seção e o grupo abrem à parte.
+  await expect(page.getByTestId("gerente-repetido-ONIX")).toHaveCount(0);
+  await page.getByTestId("gerente-repetidos-alternar").click();
+  await page.getByTestId("gerente-repetido-ONIX").click();
   await expect(page.getByTestId("gerente-repetidos")).toContainText("XYZ9K88");
   await expect(page.getByTestId("gerente-fotos-lista")).toContainText("ABC1D23");
   await page.getByTestId("gerente-fotos-com").click();
@@ -138,9 +140,12 @@ test("gerente vê as métricas, abre a ficha de um veículo e as movimentações
   await page.getByTestId("gerente-periodo-12m").click();
   await expect(page.getByTestId("gerente-periodo-12m")).toHaveAttribute("aria-pressed", "true");
 
-  // O mais parado abre a ficha na aba Veículos (o endereço guarda o carro).
+  // O mais parado abre o pop-up lateral, sem sair da visão geral; dele dá para ir à aba Veículos.
   await page.getByTestId("gerente-parados").getByRole("button").first().click();
-  await expect(page.getByTestId("gerente-ficha")).toBeVisible();
+  await expect(page.getByTestId("gerente-painel").getByTestId("gerente-ficha-placa")).toHaveText("ABC1D23");
+  await expect(page).not.toHaveURL(/aba=/);
+  await page.getByTestId("gerente-painel-lista").click();
+  await expect(page.getByTestId("gerente-painel")).toHaveCount(0);
   await expect(page).toHaveURL(new RegExp(`aba=veiculos&carro=${CARRO_ID}`));
   await expect(page.getByTestId("gerente-ficha-placa")).toHaveText("ABC1D23");
   await expect(page.getByTestId("gerente-ficha")).toContainText(/R\$\s55\.000/);
@@ -149,6 +154,10 @@ test("gerente vê as métricas, abre a ficha de um veículo e as movimentações
   await page.getByTestId("gerente-mov-tipo-precos").click();
   await expect(page.getByTestId("gerente-mov-tipo-precos")).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByTestId("gerente-movimento").first()).toContainText("Preço baixou");
+
+  // O que estava aberto nos repetidos é lembrado neste navegador.
+  await page.getByTestId("gerente-aba-geral").click();
+  await expect(page.getByTestId("gerente-repetidos")).toContainText("XYZ9K88");
 });
 
 test("vendedor não vê a aba e a página barra", async ({ page }) => {

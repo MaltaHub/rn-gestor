@@ -273,3 +273,16 @@ form > .cardFoot {
     padding: 14px;
   }
 }
+
+.cargos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.cargos button[aria-pressed="true"] {
+  border-color: #1d4ed8;
+  background: #eff4ff;
+  color: #1d4ed8;
+  opacity: 1;
+}

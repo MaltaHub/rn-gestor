@@ -3,11 +3,11 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { RequestAuth } from "@/components/ui-grid/types";
-import { fetchMovimentacoes } from "@/components/vendedor/gerente/api";
+import { chaveMovimentos, emCache, fetchMovimentacoes } from "@/components/vendedor/gerente/api";
 import { hora, momento, rotuloDoDia } from "@/components/vendedor/gerente/format";
 import { Icon, type IconName } from "@/components/vendedor/ui/icons";
 import styles from "@/components/vendedor/gerente/gerente.module.css";
-import { TIPO_MOVIMENTO_LABEL, TIPOS_MOVIMENTO, type Movimento, type TipoMovimento, type TomMovimento } from "@/lib/domain/gerente/types";
+import { TIPO_MOVIMENTO_LABEL, TIPOS_MOVIMENTO, type ListaMovimentos as PaginaMovimentos, type Movimento, type TipoMovimento, type TomMovimento } from "@/lib/domain/gerente/types";
 
 const ICONE_DO_TOM: Record<TomMovimento, IconName> = {
   entrada: "plus",
@@ -47,10 +47,12 @@ export function useMovimentos(auth: RequestAuth, tipo: TipoMovimento) {
   );
 
   useEffect(() => {
-    setItens([]);
+    const guardada = emCache<PaginaMovimentos>(chaveMovimentos(tipo));
+    setItens(guardada?.itens ?? []);
+    setCursor(guardada?.nextCursor ?? null);
     void carregar(null);
     return () => abortRef.current?.abort();
-  }, [carregar]);
+  }, [carregar, tipo]);
 
   return { itens, loading, error, temMais: Boolean(cursor), carregarMais: () => void carregar(cursor), recarregar: () => void carregar(null) };
 }

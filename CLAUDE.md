@@ -22,7 +22,9 @@ Supabase com `service_role`. Deploy na Vercel a cada push na `main`.
    arbitrários do cliente — cruze com `GRID_TABLE_POLICIES` em
    [lib/domain/grid-policy.ts](lib/domain/grid-policy.ts).
 5. **RBAC é hierárquico:** `VENDEDOR < SECRETARIO < GERENTE < ADMINISTRADOR`. Use
-   `requireRole(actor, "GERENTE")` de [lib/api/auth.ts](lib/api/auth.ts), não comparações ad-hoc.
+   `requireRole(actor, "GERENTE")` de [lib/api/auth.ts](lib/api/auth.ts), não comparações ad-hoc. A raiz (`/`, grid) não é do VENDEDOR
+   nem do GERENTE: destino por `inicioDoCargo` ([lib/domain/access.ts](lib/domain/access.ts)), nunca `href="/"` fixo. O ADMINISTRADOR
+   testa outro cargo pelo perfil (cookie + `papelEfetivo`): só reduz o acesso, e `actor.realRole` guarda o cargo gravado.
 6. **Migrações são a fonte de verdade do schema** (`supabase/migrations/`). Mudou tabela/coluna/
    policy? Gere o `.sql` antes de mexer em TS.
 7. **Mojibake é uma realidade do banco.** Use [lib/ux/mojibake.ts](lib/ux/mojibake.ts) ao exibir

@@ -2,84 +2,66 @@
 
 import { useState } from "react";
 import { dias, dinheiro, numero } from "@/components/vendedor/gerente/format";
+import { useRepetidosAbertos } from "@/components/vendedor/lista-preferencias";
 import { Icon } from "@/components/vendedor/ui/icons";
 import styles from "@/components/vendedor/gerente/gerente.module.css";
 import type { ResumoGerente } from "@/lib/domain/gerente/types";
 
-/** Repetidos da vitrine: 1ª palavra do modelo, grupos com 2+ carros (mesma regra da impressão). */
-export function RepetidosCard({ grupos, onAbrirCarro, onImprimir, imprimindo }: {
-  grupos: ResumoGerente["repetidos"];
-  onAbrirCarro: (carroId: string) => void;
-  onImprimir: () => void;
-  imprimindo: boolean;
-}) {
-  const [filtro, setFiltro] = useState<string | null>(null);
+/** Repetidos da vitrine, minimizados: a seção e cada grupo abrem à parte e o navegador lembra. */
+export function RepetidosCard({ grupos, onAbrirCarro }: { grupos: ResumoGerente["repetidos"]; onAbrirCarro: (carroId: string) => void }) {
+  const { aberto, setAberto, gruposAbertos, alternarGrupo } = useRepetidosAbertos();
   const total = grupos.reduce((soma, grupo) => soma + grupo.carros.length, 0);
-  const visiveis = filtro ? grupos.filter((grupo) => grupo.familia === filtro) : grupos;
 
   return (
     <section className={`${styles.card} ${styles.span3}`} data-testid="gerente-repetidos">
-      <header className={styles.cardHead}>
-        <div>
-          <h3>Repetidos na vitrine</h3>
-          <p className={styles.hint}>
-            {total} carros em {grupos.length} grupos · agrupados pela 1ª palavra do modelo · ordem: modelo, ano, km, preço
-          </p>
-        </div>
-        <button type="button" className={styles.btnGhost} onClick={onImprimir} disabled={imprimindo} data-testid="gerente-imprimir-repetidos">
-          <Icon name="printer" size={15} />
-          {imprimindo ? "Montando…" : "Imprimir"}
-        </button>
-      </header>
-      {grupos.length === 0 ? (
-        <p className={styles.vazio}>Nenhum modelo com 2 ou mais carros disponíveis.</p>
-      ) : (
-        <>
-          <div className={styles.chips} role="group" aria-label="Grupo de repetidos">
-            <button type="button" className={styles.chip} aria-pressed={filtro === null} onClick={() => setFiltro(null)}>
-              Todos <span className={styles.chipNum}>{total}</span>
-            </button>
-            {grupos.map((grupo) => (
-              <button
-                key={grupo.familia}
-                type="button"
-                className={styles.chip}
-                aria-pressed={filtro === grupo.familia}
-                onClick={() => setFiltro((atual) => (atual === grupo.familia ? null : grupo.familia))}
-                data-testid={`gerente-repetido-${grupo.familia}`}
-              >
-                {grupo.rotulo} <span className={styles.chipNum}>{grupo.carros.length}</span>
-              </button>
-            ))}
-          </div>
-          <div className={styles.repBlocos}>
-            {visiveis.map((grupo) => (
+      <button type="button" className={styles.repToggle} aria-expanded={aberto} onClick={() => setAberto(!aberto)} data-testid="gerente-repetidos-alternar">
+        <Icon name="chevronDown" size={16} />
+        <strong>Repetidos na vitrine</strong>
+        <span className={styles.hint}>
+          {total} carros em {grupos.length} grupos
+        </span>
+      </button>
+      {aberto && grupos.length === 0 ? <p className={styles.vazio}>Nenhum modelo com 2 ou mais carros disponíveis.</p> : null}
+      {aberto && grupos.length > 0 ? (
+        <div className={styles.repBlocos}>
+          {grupos.map((grupo) => {
+            const grupoAberto = gruposAbertos.includes(grupo.familia);
+            return (
               <div key={grupo.familia} className={styles.repBloco}>
-                <h4>
+                <button
+                  type="button"
+                  className={styles.repGrupo}
+                  aria-expanded={grupoAberto}
+                  onClick={() => alternarGrupo(grupo.familia)}
+                  data-testid={`gerente-repetido-${grupo.familia}`}
+                >
+                  <Icon name="chevronDown" size={14} />
                   {grupo.carros.length} {grupo.rotulo}
-                </h4>
-                <ul>
-                  {grupo.carros.map((carro) => (
-                    <li key={carro.carroId}>
-                      <button type="button" className={styles.repLinha} onClick={() => onAbrirCarro(carro.carroId)} title="Abrir a ficha">
-                        <span className={styles.placaTag}>{carro.placa}</span>
-                        <span className={styles.repModelo}>{carro.modelo ?? "Sem modelo"}</span>
-                        <span className={styles.repNum}>{carro.anoMod ?? "—"}</span>
-                        <span className={styles.repNum}>{carro.hodometro != null ? `${numero(carro.hodometro)} km` : "—"}</span>
-                        <span className={styles.repNum}>{dinheiro(carro.preco)}</span>
-                        <span className={styles.repFoto} data-ok={carro.fotos ? "true" : undefined} title={carro.fotos ? "Tem fotos" : "Sem fotos"}>
-                          <Icon name="image" size={13} />
-                          <span className="sr-only">{carro.fotos ? "Tem fotos" : "Sem fotos"}</span>
-                        </span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
+                </button>
+                {grupoAberto ? (
+                  <ul>
+                    {grupo.carros.map((carro) => (
+                      <li key={carro.carroId}>
+                        <button type="button" className={styles.repLinha} onClick={() => onAbrirCarro(carro.carroId)} title="Abrir a ficha">
+                          <span className={styles.placaTag}>{carro.placa}</span>
+                          <span className={styles.repModelo}>{carro.modelo ?? "Sem modelo"}</span>
+                          <span className={styles.repNum}>{carro.anoMod ?? "—"}</span>
+                          <span className={styles.repNum}>{carro.hodometro != null ? `${numero(carro.hodometro)} km` : "—"}</span>
+                          <span className={styles.repNum}>{dinheiro(carro.preco)}</span>
+                          <span className={styles.repFoto} data-ok={carro.fotos ? "true" : undefined} title={carro.fotos ? "Tem fotos" : "Sem fotos"}>
+                            <Icon name="image" size={13} />
+                            <span className="sr-only">{carro.fotos ? "Tem fotos" : "Sem fotos"}</span>
+                          </span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
               </div>
-            ))}
-          </div>
-        </>
-      )}
+            );
+          })}
+        </div>
+      ) : null}
     </section>
   );
 }

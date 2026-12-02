@@ -5,6 +5,8 @@ export type Role = AppRole;
 export type CurrentActor = {
   authUserId: string | null;
   role: Role;
+  /** Cargo gravado no cadastro (`role` pode ser o que o administrador está testando). */
+  realRole?: Role;
   status: string;
   userId: string | null;
   userName: string;

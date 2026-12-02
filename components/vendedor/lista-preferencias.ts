@@ -65,3 +65,33 @@ export function useNavRecolhida() {
   }, []);
   return { recolhida, setRecolhida };
 }
+
+const REPETIDOS_KEY = "rn.gerente.repetidos";
+
+/** Repetidos da aba Gerente: seção e grupos abertos (este navegador). Padrão: tudo minimizado. */
+export function useRepetidosAbertos() {
+  const [estado, setEstado] = useState<{ aberto: boolean; grupos: string[] }>(() => {
+    try {
+      const salvo = JSON.parse(ler("local", REPETIDOS_KEY) ?? "{}") as { aberto?: unknown; grupos?: unknown };
+      return {
+        aberto: salvo.aberto === true,
+        grupos: Array.isArray(salvo.grupos) ? salvo.grupos.filter((item): item is string => typeof item === "string") : []
+      };
+    } catch {
+      return { aberto: false, grupos: [] };
+    }
+  });
+
+  const salvar = (proximo: { aberto: boolean; grupos: string[] }) => {
+    setEstado(proximo);
+    gravar("local", REPETIDOS_KEY, JSON.stringify(proximo));
+  };
+
+  return {
+    aberto: estado.aberto,
+    gruposAbertos: estado.grupos,
+    setAberto: (aberto: boolean) => salvar({ ...estado, aberto }),
+    alternarGrupo: (familia: string) =>
+      salvar({ ...estado, grupos: estado.grupos.includes(familia) ? estado.grupos.filter((item) => item !== familia) : [...estado.grupos, familia] })
+  };
+}

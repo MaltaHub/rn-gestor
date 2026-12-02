@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import type { RequestAuth } from "@/components/ui-grid/types";
-import { fetchFichaGerente } from "@/components/vendedor/gerente/api";
+import { chaveFicha, emCache, fetchFichaGerente } from "@/components/vendedor/gerente/api";
 import { dia, dias, dinheiro, momento, numero } from "@/components/vendedor/gerente/format";
 import { MovimentoItem } from "@/components/vendedor/gerente/movimentacoes";
 import { Icon } from "@/components/vendedor/ui/icons";
@@ -30,13 +30,24 @@ function simNao(value: boolean | null | undefined) {
 }
 
 /** Ficha completa do veículo para o gerente (aba Veículos). */
-export function FichaGerenteView({ auth, carroId, onVoltar }: { auth: RequestAuth; carroId: string; onVoltar?: () => void }) {
+export function FichaGerenteView({
+  auth,
+  carroId,
+  onVoltar,
+  onAbrirNaLista
+}: {
+  auth: RequestAuth;
+  carroId: string;
+  onVoltar?: () => void;
+  /** Só no pop-up lateral: leva para a aba Veículos. */
+  onAbrirNaLista?: () => void;
+}) {
   const [ficha, setFicha] = useState<FichaGerente | null>(null);
   const [erro, setErro] = useState<string | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
-    setFicha(null);
+    setFicha(emCache<FichaGerente>(chaveFicha(carroId)));
     setErro(null);
     fetchFichaGerente(auth, carroId, controller.signal)
       .then((data) => {
@@ -56,7 +67,7 @@ export function FichaGerenteView({ auth, carroId, onVoltar }: { auth: RequestAut
   const margem = carro.preco != null && documentacao?.valorCompra != null ? carro.preco - documentacao.valorCompra : null;
 
   return (
-    <div className={styles.ficha} data-testid="gerente-ficha">
+    <div className={styles.ficha} data-estreita={onAbrirNaLista ? "true" : undefined} data-testid="gerente-ficha">
       {onVoltar ? (
         <button type="button" className={styles.voltar} onClick={onVoltar}>
           <Icon name="arrowLeft" size={16} />
@@ -88,6 +99,16 @@ export function FichaGerenteView({ auth, carroId, onVoltar }: { auth: RequestAut
           <Icon name="image" size={15} />
           Fotos e documentos
         </Link>
+        <Link className={styles.btnGhost} href={`/vendedor/vender?carro=${carro.id}`}>
+          <Icon name="sale" size={15} />
+          Abrir em Vender
+        </Link>
+        {onAbrirNaLista ? (
+          <button type="button" className={styles.btnGhost} onClick={onAbrirNaLista} data-testid="gerente-painel-lista">
+            <Icon name="car" size={15} />
+            Abrir na aba Veículos
+          </button>
+        ) : null}
         <Link className={styles.btnGhost} href={`/auditoria?q=${encodeURIComponent(carro.placa)}`}>
           <Icon name="external" size={15} />
           Auditoria da placa

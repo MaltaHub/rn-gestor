@@ -36,3 +36,9 @@
   color: #667085;
   font-size: 0.8rem;
 }
+
+/* Templates prontos: botão de verdade (imprimem na hora), não item de lista. */
+.relatorios .relatorioBtn {
+  border-color: #88a8d6;
+  background: #fff;
+}

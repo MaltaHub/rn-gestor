@@ -2,12 +2,12 @@
 
 import { useEffect, useState } from "react";
 import type { RequestAuth } from "@/components/ui-grid/types";
-import { fetchResumoGerente } from "@/components/vendedor/gerente/api";
+import { chaveResumo, emCache, fetchResumoGerente } from "@/components/vendedor/gerente/api";
 import { dia, dias, dinheiro, dinheiroCurto, momento, numero } from "@/components/vendedor/gerente/format";
 import { BarrasHorizontais, ColunasMensais } from "@/components/vendedor/gerente/graficos";
 import { ListaMovimentos, useMovimentos } from "@/components/vendedor/gerente/movimentacoes";
 import { FotosCard, RepetidosCard } from "@/components/vendedor/gerente/repetidos-fotos";
-import { imprimirRelatorio, type RelatorioPronto } from "@/components/shared/relatorios";
+import { imprimirRelatorio, RELATORIOS_PRONTOS, type RelatorioPronto } from "@/components/shared/relatorios";
 import { Icon } from "@/components/vendedor/ui/icons";
 import { VeiculoThumb } from "@/components/vendedor/veiculos/veiculos-ui";
 import styles from "@/components/vendedor/gerente/gerente.module.css";
@@ -51,7 +51,7 @@ export function VisaoGeral({
   onVerMovimentos: () => void;
 }) {
   const [periodo, setPeriodo] = useState<PeriodoResumo>("mes");
-  const [resumo, setResumo] = useState<ResumoGerente | null>(null);
+  const [resumo, setResumo] = useState<ResumoGerente | null>(() => emCache<ResumoGerente>(chaveResumo("mes")));
   const [erro, setErro] = useState<string | null>(null);
   const [carregando, setCarregando] = useState(true);
   const [recarga, setRecarga] = useState(0);
@@ -74,6 +74,8 @@ export function VisaoGeral({
     const controller = new AbortController();
     setCarregando(true);
     setErro(null);
+    const guardado = emCache<ResumoGerente>(chaveResumo(periodo));
+    if (guardado) setResumo(guardado);
     fetchResumoGerente(auth, periodo, controller.signal)
       .then((data) => {
         if (!controller.signal.aborted) setResumo(data);
@@ -115,10 +117,20 @@ export function VisaoGeral({
               {dia(resumo.intervalo.de)} a {dia(resumo.intervalo.ate)} · comparado com {dia(resumo.intervaloAnterior.de)} a {dia(resumo.intervaloAnterior.ate)}
             </span>
           ) : null}
-          <button type="button" className={styles.btnGhost} onClick={() => void imprimir("documentos")} disabled={imprimindo !== null} data-testid="gerente-imprimir-documentos" title="Imprimir os documentos (envelopes na loja)">
-            <Icon name="printer" size={15} />
-            <span className={styles.hideSm}>{imprimindo === "documentos" ? "Montando…" : "Documentos"}</span>
-          </button>
+          {RELATORIOS_PRONTOS.map((relatorio) => (
+            <button
+              key={relatorio.id}
+              type="button"
+              className={styles.btnGhost}
+              onClick={() => void imprimir(relatorio.id)}
+              disabled={imprimindo !== null}
+              title={relatorio.descricao}
+              data-testid={`gerente-imprimir-${relatorio.id}`}
+            >
+              <Icon name="printer" size={15} />
+              {imprimindo === relatorio.id ? "Montando…" : `Imprimir ${relatorio.label}`}
+            </button>
+          ))}
           <button type="button" className={styles.btnGhost} onClick={() => setRecarga((n) => n + 1)} disabled={carregando} title="Atualizar as métricas">
             <Icon name="refresh" size={15} />
             <span className={styles.hideSm}>Atualizar</span>
@@ -169,7 +181,7 @@ export function VisaoGeral({
             </div>
 
             <div className={styles.cols}>
-              <RepetidosCard grupos={resumo.repetidos} onAbrirCarro={onAbrirCarro} onImprimir={() => void imprimir("repetidos")} imprimindo={imprimindo === "repetidos"} />
+              <RepetidosCard grupos={resumo.repetidos} onAbrirCarro={onAbrirCarro} />
               <FotosCard fotos={resumo.fotos} onAbrirCarro={onAbrirCarro} />
               <section className={`${styles.card} ${styles.span2}`}>
                 <header className={styles.cardHead}>

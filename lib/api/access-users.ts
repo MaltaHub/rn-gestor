@@ -251,6 +251,18 @@ export async function resolveAccessProfileForAuthUser(params: {
   return createAccessProfile(params);
 }
 
+const LOGIN_TOUCH_MS = 15 * 60 * 1000;
+
+/**
+ * `ultimo_login` só precisa de minutos de precisão. Gravar em TODA requisição era a
+ * consulta mais cara do banco, e as chamadas paralelas do mesmo usuário esperavam a
+ * trava da mesma linha.
+ */
+export function precisaTocarLogin(ultimoLogin: string | null | undefined, agora = Date.now()): boolean {
+  const anterior = ultimoLogin ? Date.parse(ultimoLogin) : Number.NaN;
+  return !Number.isFinite(anterior) || agora - anterior >= LOGIN_TOUCH_MS;
+}
+
 export async function touchAccessProfileLogin(supabase: ApiSupabase, profileId: string) {
   const { error } = await supabase
     .from("usuarios_acesso")

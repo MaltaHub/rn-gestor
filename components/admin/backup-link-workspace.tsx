@@ -7,6 +7,7 @@ import { AuthStatusCard } from "@/components/auth/auth-status-card";
 import { confirmDialog } from "@/components/ui/dialog/confirm";
 import type { CurrentActor, RequestAuth, Role } from "@/components/ui-grid/types";
 import { AppFrame } from "@/components/workspace/app-frame";
+import { inicioDoCargo } from "@/lib/domain/access";
 import styles from "@/components/admin/backup.module.css";
 
 type BackupLinkWorkspaceProps = {
@@ -101,8 +102,8 @@ export function BackupLinkWorkspace({ actor, accessToken, devRole = null }: Back
         description="A configuração do backup é exclusiva do administrador."
         error="Seu perfil não tem permissão para alterar o backup."
       >
-        <Link href="/" className="btn">
-          Voltar ao painel
+        <Link href={inicioDoCargo(actor.role)} className="btn">
+          Voltar ao início
         </Link>
       </AuthStatusCard>
     );

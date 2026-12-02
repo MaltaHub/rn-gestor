@@ -84,19 +84,19 @@ export function PrintComposerSidebar(props: PrintComposerSidebarProps) {
 
       {onPrintRelatorio ? (
         <div className={`print-composer-template-list ${composer.relatorios}`} data-testid="print-relatorios">
-          <p className="print-composer-template-empty">Relatórios prontos</p>
+          <p className="print-composer-template-empty">Templates da loja</p>
           {RELATORIOS_PRONTOS.map((relatorio) => (
             <button
               key={relatorio.id}
               type="button"
-              className="print-composer-template-item"
+              className={`print-composer-template-item ${composer.relatorioBtn}`}
               onClick={() => onPrintRelatorio(relatorio.id)}
               disabled={relatorioBusy !== null}
               title={relatorio.descricao}
               data-testid={`print-relatorio-${relatorio.id}`}
             >
               <span className="print-composer-template-title">{relatorio.label}</span>
-              <span className="print-composer-template-meta">{relatorioBusy === relatorio.id ? "montando…" : "layout compacto"}</span>
+              <span className="print-composer-template-meta">{relatorioBusy === relatorio.id ? "montando…" : "Imprimir agora"}</span>
             </button>
           ))}
         </div>

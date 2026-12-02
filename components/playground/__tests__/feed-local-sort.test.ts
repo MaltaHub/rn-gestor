@@ -41,4 +41,16 @@ describe("ordenação local do alimentador", () => {
     const pagina2 = { ...target, query: query([{ column: "responsavel_virado_id", dir: "desc" }], 2, 2) };
     expect(sortAndPageFeedRows(rows, pagina2, lookup).map((row) => row.id)).toEqual([1]);
   });
+
+  it("vazio fica por último também em ordem decrescente", () => {
+    const rows = [
+      { id: 1, responsavel_virado_id: null },
+      { id: 2, responsavel_virado_id: "t-a" },
+      { id: 3, responsavel_virado_id: "t-z" }
+    ];
+    const lookup = { responsavel_virado_id: { "t-z": "AZ SEGUROS", "t-a": "ROBERTOAUTO" } };
+    const alvo = (dir: "asc" | "desc") => ({ query: query([{ column: "responsavel_virado_id", dir }], 1, 3), columnFallbacks: {} });
+    expect(sortAndPageFeedRows(rows, alvo("desc"), lookup).map((row) => row.id)).toEqual([2, 3, 1]);
+    expect(sortAndPageFeedRows(rows, alvo("asc"), lookup).map((row) => row.id)).toEqual([3, 2, 1]);
+  });
 });

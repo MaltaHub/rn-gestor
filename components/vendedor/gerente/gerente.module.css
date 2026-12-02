@@ -1,13 +1,18 @@
 /* Aba Gerente (/vendedor/gerente): métricas, qualquer veículo e movimentações.
    Tela inteira (FULL_ROUTES da casca): cada seção rola por dentro. */
 
-.workspace {
+/* O pop-up é um portal: as cores não chegam por herança da .workspace. */
+.workspace,
+.painel {
   --g-border: #e3e8ef;
   --g-muted: #667085;
   --g-ink: #101828;
   --g-accent: #1d4ed8;
   --g-bar: #2563eb;
   --g-grid: #eef1f5;
+}
+
+.workspace {
   display: flex;
   flex-direction: column;
   min-height: 0;
@@ -979,12 +984,6 @@
   grid-column: 1 / -1;
 }
 
-.chipNum {
-  margin-left: 4px;
-  font-variant-numeric: tabular-nums;
-  opacity: 0.75;
-}
-
 .repBlocos {
   column-width: 340px;
   column-gap: 14px;
@@ -995,13 +994,51 @@
   margin: 0 0 12px;
 }
 
-.repBloco h4 {
-  margin: 0 0 4px;
-  padding: 3px 8px;
+.repToggle {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 0.95rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.repGrupo {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 5px 8px;
+  border: 0;
   border-radius: 6px;
   background: #e4ff1a;
   color: #1f2937;
+  font: inherit;
   font-size: 0.82rem;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+
+.repToggle svg,
+.repGrupo svg {
+  flex: none;
+  transition: transform 120ms ease;
+}
+
+.repToggle[aria-expanded="false"] svg,
+.repGrupo[aria-expanded="false"] svg {
+  transform: rotate(-90deg);
+}
+
+.ficha[data-estreita] .fichaGrid {
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .repBloco ul {

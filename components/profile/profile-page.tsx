@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Icon } from "@/components/files/explorer/explorer-icons";
+import { AcessoTesteCard } from "@/components/profile/acesso-teste-card";
 import { PasswordCard } from "@/components/profile/password-card";
 import { fetchMyProfile, updateMyProfile, uploadMyAvatar, type MyProfile } from "@/components/profile/api";
 import { Avatar } from "@/components/ui/avatar";
@@ -186,6 +187,8 @@ export function ProfilePage(props: {
       </section>
 
       {props.extra}
+
+      <AcessoTesteCard />
 
       <PasswordCard hasSession={props.hasSession} />
     </div>
