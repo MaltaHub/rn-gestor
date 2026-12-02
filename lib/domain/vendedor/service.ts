@@ -449,7 +449,12 @@ export async function getPainelVeiculo(supabase: DomainSupabase, carroId: string
  * cadastro do veículo passa a registrar (`carros.ano_ipva_pago`). Só sobe o
  * ano — nunca apaga nem rebaixa o que já consta.
  */
-export async function confirmarIpvaPago(supabase: DomainSupabase, carroId: string, ano: number): Promise<{ anoIpvaPago: number }> {
+export async function confirmarIpvaPago(
+  supabase: DomainSupabase,
+  carroId: string,
+  ano: number,
+  origem = "no fluxo de venda"
+): Promise<{ anoIpvaPago: number }> {
   const atualAno = new Date().getFullYear();
   if (!Number.isInteger(ano) || ano < 2000 || ano > atualAno + 1) {
     throw new ApiHttpError(400, "IPVA_ANO_INVALIDO", "Ano do IPVA inválido.");
@@ -462,7 +467,7 @@ export async function confirmarIpvaPago(supabase: DomainSupabase, carroId: strin
   if (!data) throw new ApiHttpError(404, "NOT_FOUND", "Veículo não encontrado.");
   if (data.ano_ipva_pago != null && data.ano_ipva_pago >= ano) return { anoIpvaPago: data.ano_ipva_pago };
 
-  describeAudit(`IPVA ${ano} confirmado como pago no fluxo de venda (${data.placa}).`);
+  describeAudit(`IPVA ${ano} confirmado como pago ${origem} (${data.placa}).`);
   const { error: updateError } = await supabase.from("carros").update({ ano_ipva_pago: ano }).eq("id", carroId);
   if (updateError) {
     console.error("[IPVA_CONFIRMAR_FAILED]", { carroId, error: updateError });

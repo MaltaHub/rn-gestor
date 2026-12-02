@@ -1,5 +1,5 @@
 /**
- * Modelos EMBUTIDOS dos documentos da venda — um por categoria, com as
+ * Modelos EMBUTIDOS dos documentos da venda — UM por categoria, com as
  * cláusulas prontas e as seções condicionais. Servem quando a loja ainda não
  * tem template próprio da categoria (e de base para "Personalizar", que copia
  * o modelo para um template editável).
@@ -20,13 +20,11 @@ export type DocNode = {
 };
 
 export type ModeloDocumento = {
-  /** "modelo:<chave>" — distingue dos templates do banco (uuid). */
+  /** "modelo:<categoria>" — distingue dos templates do banco (uuid). */
   id: string;
   categoria: CategoriaDocumento;
   titulo: string;
   descricao: string;
-  /** Modelo feito para venda COM veículo na troca (escolhido sozinho nesse caso). */
-  paraTroca: boolean;
   conteudo: DocNode;
 };
 
@@ -60,13 +58,13 @@ const condicional = (condicao: string, ...content: DocNode[]): DocNode => ({
   content
 });
 
-function titulo(text: string): DocNode {
-  return {
-    type: "heading",
-    attrs: { level: 1, textAlign: "center" },
-    content: [{ type: "text", text, marks: [{ type: "textStyle", attrs: { fontFamily: "Arial", fontSize: "18pt" } }, { type: "underline" }] }]
-  };
-}
+const tituloCom = (conteudo: DocNode): DocNode => ({
+  type: "heading",
+  attrs: { level: 1, textAlign: "center" },
+  content: [{ ...conteudo, marks: [{ type: "textStyle", attrs: { fontFamily: "Arial", fontSize: "18pt" } }, { type: "underline" }] }]
+});
+const titulo = (text: string): DocNode => tituloCom({ type: "text", text });
+const tituloComVariavel = (token: string): DocNode => tituloCom({ type: "variable", attrs: { token } });
 
 function cabecalho(): DocNode[] {
   return [
@@ -130,10 +128,11 @@ function reciboSinal(): DocNode {
   );
 }
 
+/** UM recibo para toda venda: o título, o bloco da troca, o IPVA e os débitos saem conforme ela. */
 function reciboVenda(): DocNode {
   return doc(
     ...cabecalho(),
-    titulo("RECIBO DE VENDA"),
+    tituloComVariavel("recibo.titulo"),
     campos(["NOME", "comprador.nome"]),
     campos(["CPF", "comprador.cpf"], ["RG", "comprador.rg"]),
     campos(["ENDEREÇO", "comprador.endereço"], ["TELEFONE", "comprador.telefone"]),
@@ -143,146 +142,62 @@ function reciboVenda(): DocNode {
     campos(["ANO/MOD", "ano"], ["COR", "cor"]),
     campos(["PLACA", "placa"], ["CHASSI", "chassi"]),
     p("left", b("VALOR: "), v("valor_final"), t(" "), v("valor_final.extenso")),
-    secao("FORMA DE PAGAMENTO"),
-    p("justify", v("pagamento")),
-    condicional("tem_troca", p("justify", v("troca"))),
-    p("justify", v("transferencia.clausula")),
-    condicional("ipva_pago", p("left", v("ipva", true))),
-    condicional("tem_debitos", p("left", b("DÉBITOS: "), v("debitos"))),
-    dataDoDocumento(),
-    LOJA_E_COMPRADOR()
-  );
-}
-
-/** Recibo para venda com veículo na troca: o carro recebido em bloco próprio, com a declaração do dono. */
-function reciboVendaComTroca(): DocNode {
-  return doc(
-    ...cabecalho(),
-    titulo("RECIBO DE VENDA COM TROCA"),
-    campos(["NOME", "comprador.nome"]),
-    campos(["CPF", "comprador.cpf"], ["RG", "comprador.rg"]),
-    campos(["ENDEREÇO", "comprador.endereço"], ["TELEFONE", "comprador.telefone"]),
-    campos(["CIDADE", "comprador.cidade_estado"], ["CEP", "comprador.cep"]),
-    secao("VEÍCULO ADQUIRIDO"),
-    campos(["MODELO", "modelo"], ["RENAVAM", "renavam"]),
-    campos(["ANO/MOD", "ano"], ["COR", "cor"]),
-    campos(["PLACA", "placa"], ["CHASSI", "chassi"]),
-    p("left", b("VALOR: "), v("valor_final"), t(" "), v("valor_final.extenso")),
-    secao("VEÍCULO RECEBIDO NA TROCA"),
-    campos(["MODELO", "troca.modelo"], ["RENAVAM", "troca.renavam"]),
-    campos(["ANO/MOD", "troca.ano"], ["COR", "troca.cor"]),
-    campos(["PLACA", "troca.placa"], ["CHASSI", "troca.chassi"]),
-    campos(["KM", "troca.km"]),
-    p("left", b("VALOR DA TROCA: "), v("troca.valor"), t(" "), v("troca.valor.extenso")),
-    condicional("troca_tem_debitos", p("left", b("DÉBITOS DO VEÍCULO DA TROCA: "), v("troca.debitos"))),
-    p(
-      "justify",
-      t(
-        "O(A) COMPRADOR(A) declara que o veículo dado na troca é de sua propriedade, está livre de ônus, alienação fiduciária e restrições, e responde por multas, tributos e débitos com fato gerador até a data da entrega dele à loja."
-      )
-    ),
-    secao("FORMA DE PAGAMENTO"),
-    p("justify", v("pagamento")),
-    p("justify", v("transferencia.clausula")),
-    condicional("ipva_pago", p("left", v("ipva", true))),
-    condicional("tem_debitos", p("left", b("DÉBITOS: "), v("debitos"))),
-    dataDoDocumento(),
-    LOJA_E_COMPRADOR()
-  );
-}
-
-function contratoVenda(): DocNode {
-  return doc(
-    ...cabecalho(),
-    titulo("CONTRATO DE COMPRA E VENDA DE VEÍCULO"),
-    p("justify", b("VENDEDORA: "), t(`${LOJA_NOME}.`)),
-    p("justify", b("COMPRADOR(A): "), v("comprador.qualificacao"), t(".")),
-    p("justify", t("As partes acima ajustam a compra e venda do veículo usado descrito abaixo, nas seguintes cláusulas:")),
-    p("justify", b("1. OBJETO: "), v("veiculo.descricao"), t(".")),
-    p("justify", b("2. PREÇO E PAGAMENTO: "), t("preço total de "), v("valor_final"), t(" "), v("valor_final.extenso"), t(". "), v("pagamento")),
     condicional(
       "tem_troca",
+      secao("VEÍCULO RECEBIDO NA TROCA"),
+      campos(["MODELO", "troca.modelo"], ["RENAVAM", "troca.renavam"]),
+      campos(["ANO/MOD", "troca.ano"], ["COR", "troca.cor"]),
+      campos(["PLACA", "troca.placa"], ["CHASSI", "troca.chassi"]),
+      campos(["KM", "troca.km"]),
+      p("left", b("VALOR DA TROCA: "), v("troca.valor"), t(" "), v("troca.valor.extenso")),
       p(
         "justify",
-        b("2.1. TROCA: "),
-        v("troca"),
         t(
-          " O(A) COMPRADOR(A) declara que o veículo dado na troca é de sua propriedade, está livre de ônus e alienação, e responde por multas, tributos e débitos com fato gerador até a data da entrega dele à loja."
+          "O(A) COMPRADOR(A) declara que o veículo dado na troca é de sua propriedade, está livre de ônus, alienação fiduciária e restrições, e responde por multas, tributos e débitos com fato gerador até a data da entrega dele à loja."
         )
       )
     ),
-    p(
-      "justify",
-      b("3. ESTADO DO VEÍCULO: "),
-      t("o(a) COMPRADOR(A) declara ter examinado o veículo e recebê-lo no estado em que se encontra, ressalvados os vícios ocultos.")
-    ),
-    p("justify", b("4. GARANTIA: "), v("garantia")),
-    p("justify", b("5. TRANSFERÊNCIA: "), v("transferencia.clausula")),
-    p(
-      "justify",
-      b("6. TRIBUTOS, MULTAS E DÉBITOS: "),
-      t(
-        "os débitos do veículo (IPVA, licenciamento e multas) com fato gerador anterior à entrega são de responsabilidade da VENDEDORA, ressalvado o que constar abaixo; os posteriores à entrega, do(a) COMPRADOR(A)."
-      )
-    ),
-    condicional("ipva_pago", p("justify", v("ipva"), t("."))),
-    condicional("tem_debitos", p("justify", b("Débitos informados: "), v("debitos"))),
-    p(
-      "justify",
-      b("7. ENTREGA: "),
-      t(
-        "a posse e a responsabilidade civil, criminal e administrativa sobre o veículo passam ao(à) COMPRADOR(A) a partir da data e hora da entrega, registradas no Termo de Entrega."
-      )
-    ),
-    p("justify", b("8. FORO: "), t("fica eleito o foro do domicílio do(a) COMPRADOR(A), nos termos do Código de Defesa do Consumidor.")),
+    condicional("troca_tem_debitos", p("left", b("DÉBITOS DO VEÍCULO DA TROCA: "), v("troca.debitos"))),
+    secao("FORMA DE PAGAMENTO"),
+    p("justify", v("pagamento")),
+    p("justify", v("transferencia.clausula")),
+    condicional("ipva_pago", p("left", v("ipva", true))),
+    condicional("tem_debitos", p("left", b("DÉBITOS: "), v("debitos"))),
     dataDoDocumento(),
     LOJA_E_COMPRADOR()
   );
 }
 
-function termoTroca(): DocNode {
-  return doc(
-    ...cabecalho(),
-    titulo("TERMO DE RECEBIMENTO DE VEÍCULO NA TROCA"),
-    p(
-      "justify",
-      v("comprador.qualificacao", true),
-      t(`, doravante PROPRIETÁRIO(A), entrega à ${LOJA_NOME}, como parte do pagamento do veículo `),
-      v("veiculo.descricao"),
-      t(", o seguinte:")
-    ),
-    p("justify", v("troca", true)),
-    p(
-      "justify",
-      t(
-        "O(A) PROPRIETÁRIO(A) declara que o veículo entregue é de sua propriedade, está livre e desembaraçado de ônus, alienação fiduciária e restrições judiciais ou administrativas, e que responde por multas, tributos e débitos com fato gerador até a data desta entrega, bem como pela procedência do veículo."
-      )
-    ),
-    p(
-      "justify",
-      t(
-        "Compromete-se a assinar a autorização de transferência (ATPV-e) em favor da loja ou de quem ela indicar e a entregar o documento (CRLV), as chaves e o manual do veículo."
-      )
-    ),
-    dataDoDocumento(),
-    assinaturas([v("comprador.nome")], [t(LOJA_NOME)])
-  );
-}
-
+/** Transferência do veículo vendido e, com troca, também a do veículo que a loja recebeu. */
 function procuracaoTransferencia(): DocNode {
+  const atos =
+    ", podendo requerer, assinar requerimentos e declarações, pagar taxas e emolumentos, retirar o CRLV e praticar os demais atos necessários a este fim.";
   return doc(
     titulo("PROCURAÇÃO"),
     p("justify", b("OUTORGANTE: "), v("comprador.qualificacao"), t(".")),
     p("justify", b("OUTORGADA: "), t(`${LOJA_NOME}, por seus representantes e pelos despachantes que indicar.`)),
-    p(
-      "justify",
-      b("PODERES: "),
-      t(
-        "representar o(a) OUTORGANTE perante o DETRAN e os demais órgãos de trânsito na transferência de propriedade e no registro, em nome do(a) OUTORGANTE, do veículo "
-      ),
-      v("veiculo.descricao"),
-      t(
-        ", podendo requerer, assinar requerimentos e declarações, pagar taxas e emolumentos, retirar o CRLV e praticar os demais atos necessários a este fim."
+    condicional(
+      "transfere_veiculo_vendido",
+      p(
+        "justify",
+        b("PODERES: "),
+        t(
+          "representar o(a) OUTORGANTE perante o DETRAN e os demais órgãos de trânsito na transferência de propriedade e no registro, em nome do(a) OUTORGANTE, do veículo "
+        ),
+        v("veiculo.descricao"),
+        t(atos)
+      )
+    ),
+    condicional(
+      "tem_troca",
+      p(
+        "justify",
+        b("PODERES (VEÍCULO DA TROCA): "),
+        t(
+          "representar o(a) OUTORGANTE, proprietário(a), perante o DETRAN e os demais órgãos de trânsito na transferência de propriedade, para a OUTORGADA ou para quem ela indicar, do veículo "
+        ),
+        v("troca.descricao"),
+        t(atos)
       )
     ),
     dataDoDocumento(),
@@ -330,106 +245,30 @@ function termoEntrega(): DocNode {
   );
 }
 
-function termoGarantia(): DocNode {
-  return doc(
-    ...cabecalho(),
-    titulo("TERMO DE GARANTIA"),
-    p("left", b("VEÍCULO: "), v("veiculo.descricao")),
-    p("left", b("COMPRADOR(A): "), v("comprador.qualificacao")),
-    p("left", b("ENTREGA: "), v("data_entrega"), t(" | "), b("GARANTIA ATÉ: "), v("garantia.fim")),
-    p(
-      "justify",
-      t(`1. A ${LOJA_NOME} garante o veículo pelo prazo legal de 90 (noventa) dias, contados da entrega (Código de Defesa do Consumidor, art. 26, II).`)
-    ),
-    p(
-      "justify",
-      t(
-        "2. Constatado defeito dentro do prazo, o(a) COMPRADOR(A) deve comunicar a loja por escrito e apresentar o veículo para avaliação antes de qualquer reparo por terceiros."
-      )
-    ),
-    p(
-      "justify",
-      t(
-        "3. Não caracterizam defeito o desgaste natural de itens de consumo (pneus, freios, embreagem, palhetas, lâmpadas, bateria, óleo e filtros) nem danos causados por mau uso, acidente, falta de manutenção ou alterações feitas por terceiros."
-      )
-    ),
-    p(
-      "justify",
-      t("4. A loja não responde por reparos feitos por terceiros sem a sua avaliação prévia, salvo recusa ou demora injustificada no atendimento.")
-    ),
-    dataDoDocumento(),
-    LOJA_E_COMPRADOR()
-  );
-}
+type Fabrica = { titulo: string; descricao: string; criar: () => DocNode };
 
-function outro(): DocNode {
-  return doc(...cabecalho(), titulo("DECLARAÇÃO"), vazio(), dataDoDocumento(), LOJA_E_COMPRADOR());
-}
-
-type Fabrica = { chave: string; titulo: string; descricao: string; paraTroca?: boolean; criar: () => DocNode };
-
-// Uma categoria pode ter mais de um modelo do sistema: o Recibo de Venda tem a
-// versão COM TROCA, escolhida sozinha quando a venda tem veículo na troca.
-const FABRICAS: Record<CategoriaDocumento, Fabrica[]> = {
-  recibo_sinal: [{ chave: "recibo_sinal", titulo: "Recibo de Sinal", descricao: "Sinal da reserva, abatido na compra.", criar: reciboSinal }],
-  recibo_venda: [
-    {
-      chave: "recibo_venda",
-      titulo: "Recibo de Venda",
-      descricao: "Comprador, veículo, valor e a forma de pagamento montada pela venda.",
-      criar: reciboVenda
-    },
-    {
-      chave: "recibo_venda_troca",
-      titulo: "Recibo de Venda com Troca",
-      descricao: "Recibo com o veículo recebido na troca em bloco próprio e a declaração do dono.",
-      paraTroca: true,
-      criar: reciboVendaComTroca
-    }
-  ],
-  contrato_venda: [
-    {
-      chave: "contrato_venda",
-      titulo: "Contrato de Compra e Venda",
-      descricao: "Objeto, preço, troca, estado, garantia, transferência, débitos e entrega.",
-      criar: contratoVenda
-    }
-  ],
-  termo_troca: [{ chave: "termo_troca", titulo: "Termo da Troca", descricao: "Veículo recebido como parte do pagamento.", criar: termoTroca }],
-  procuracao_transferencia: [
-    {
-      chave: "procuracao_transferencia",
-      titulo: "Procuração para Transferência",
-      descricao: "Poderes para a loja transferir o veículo ao comprador.",
-      criar: procuracaoTransferencia
-    }
-  ],
-  termo_entrega: [
-    { chave: "termo_entrega", titulo: "Termo de Entrega", descricao: "Data, KM e itens da entrega; responsabilidade a partir dela.", criar: termoEntrega }
-  ],
-  termo_garantia: [{ chave: "termo_garantia", titulo: "Termo de Garantia", descricao: "Garantia legal de 90 dias e como acioná-la.", criar: termoGarantia }],
-  outro: [{ chave: "outro", titulo: "Declaração", descricao: "Documento avulso com o cabeçalho da loja.", criar: outro }]
+// Um modelo por categoria: o que muda de venda para venda são as cláusulas e as seções
+// condicionais. "Outro" não tem modelo (começa em branco ou de um template da loja).
+const FABRICAS: Partial<Record<CategoriaDocumento, Fabrica>> = {
+  recibo_sinal: { titulo: "Recibo de Sinal", descricao: "Sinal da reserva, abatido na compra.", criar: reciboSinal },
+  recibo_venda: {
+    titulo: "Recibo de Venda",
+    descricao: "Comprador, veículo, valor e forma de pagamento; com troca, inclui o veículo recebido.",
+    criar: reciboVenda
+  },
+  procuracao_transferencia: {
+    titulo: "Procuração para Transferência",
+    descricao: "Poderes para a loja transferir o veículo vendido e o recebido na troca.",
+    criar: procuracaoTransferencia
+  },
+  termo_entrega: { titulo: "Termo de Entrega", descricao: "Data, KM e itens da entrega; responsabilidade a partir dela.", criar: termoEntrega }
 };
 
-function montar(categoria: CategoriaDocumento, fabrica: Fabrica): ModeloDocumento {
-  return {
-    id: `modelo:${fabrica.chave}`,
-    categoria,
-    titulo: fabrica.titulo,
-    descricao: fabrica.descricao,
-    paraTroca: fabrica.paraTroca ?? false,
-    conteudo: fabrica.criar()
-  };
-}
-
-/** Todos os modelos do sistema da categoria (conteúdo novo a cada chamada — pode ser editado). */
-export function modelosDaCategoria(categoria: CategoriaDocumento): ModeloDocumento[] {
-  return FABRICAS[categoria].map((fabrica) => montar(categoria, fabrica));
-}
-
-/** O modelo principal da categoria. */
-export function modeloDaCategoria(categoria: CategoriaDocumento): ModeloDocumento {
-  return montar(categoria, FABRICAS[categoria][0]);
+/** O modelo do sistema da categoria (conteúdo novo a cada chamada — pode ser editado). */
+export function modeloDaCategoria(categoria: CategoriaDocumento): ModeloDocumento | null {
+  const fabrica = FABRICAS[categoria];
+  if (!fabrica) return null;
+  return { id: `modelo:${categoria}`, categoria, titulo: fabrica.titulo, descricao: fabrica.descricao, conteudo: fabrica.criar() };
 }
 
 export function isModeloId(id: string | null | undefined): boolean {

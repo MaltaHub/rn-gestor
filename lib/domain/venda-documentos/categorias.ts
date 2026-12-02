@@ -3,9 +3,10 @@
  *
  * Cada categoria diz o que o documento prova e QUANDO ele entra no ciclo da
  * venda — é o que alimenta o checklist do /vender e o "Novo documento" do Word
- * (o vendedor só escolhe a categoria). A lista de chaves é a mesma do CHECK de
- * `documento_templates.categoria` / `venda_documentos.categoria`
- * (migration 20261109180000) — mude os dois juntos.
+ * (o vendedor só escolhe a categoria). O CHECK de `documento_templates.categoria` /
+ * `venda_documentos.categoria` (migration 20261109180000) precisa aceitar todas as
+ * chaves; ele ainda aceita contrato_venda, termo_troca e termo_garantia, que saíram
+ * do sistema (pedido do Kaic, 2026-12-02).
  *
  * Referências: Código Civil arts. 417–420 (sinal/arras), CDC art. 26, II
  * (garantia legal de 90 dias em bem durável, contada da entrega), CTB art. 123
@@ -18,11 +19,8 @@ import type { SituacaoVenda } from "@/lib/domain/vendas/situacao";
 export const CATEGORIA_KEYS = [
   "recibo_sinal",
   "recibo_venda",
-  "contrato_venda",
-  "termo_troca",
   "procuracao_transferencia",
   "termo_entrega",
-  "termo_garantia",
   "outro"
 ] as const;
 
@@ -52,7 +50,6 @@ export type CategoriaInfo = {
 };
 
 const VENDIDA = new Set<SituacaoVenda>(["vendido", "entregue", "finalizado"]);
-const EM_NEGOCIO = new Set<SituacaoVenda>(["reservado", "vendido", "entregue", "finalizado"]);
 const ENTREGUE = new Set<SituacaoVenda>(["entregue", "finalizado"]);
 
 export const CATEGORIAS: CategoriaInfo[] = [
@@ -66,31 +63,18 @@ export const CATEGORIAS: CategoriaInfo[] = [
   {
     key: "recibo_venda",
     label: "Recibo de Venda",
-    resumo: "Comprova a venda: comprador, veículo, valor e condições de pagamento.",
+    resumo: "Comprova a venda: comprador, veículo, valor, pagamento e o veículo recebido na troca.",
     momento: "Venda",
     arquivoTipo: "recibo_venda",
     relevancia: (v) => (VENDIDA.has(v.situacao) ? "obrigatorio" : v.situacao === "reservado" ? "opcional" : null)
   },
   {
-    key: "contrato_venda",
-    label: "Contrato de Compra e Venda",
-    resumo: "Formaliza estado do veículo, garantia, transferência e quem responde por multas e débitos.",
-    momento: "Venda",
-    relevancia: (v) => (VENDIDA.has(v.situacao) ? "recomendado" : v.situacao === "reservado" ? "opcional" : null)
-  },
-  {
-    key: "termo_troca",
-    label: "Termo da Troca",
-    resumo: "Registra o veículo recebido como parte do pagamento, o valor e a declaração de que está livre de ônus.",
-    momento: "Venda",
-    relevancia: (v) => (v.temTroca && EM_NEGOCIO.has(v.situacao) ? "obrigatorio" : null)
-  },
-  {
     key: "procuracao_transferencia",
     label: "Procuração para Transferência",
-    resumo: "Autoriza a loja (despachante) a transferir o veículo para o nome do comprador.",
+    resumo: "Autoriza a loja (despachante) a transferir o veículo vendido e o recebido na troca.",
     momento: "Venda",
-    relevancia: (v) => (v.tipoTransferencia === "loja" && VENDIDA.has(v.situacao) ? "recomendado" : null)
+    relevancia: (v) =>
+      !VENDIDA.has(v.situacao) ? null : v.temTroca ? "obrigatorio" : v.tipoTransferencia === "loja" ? "recomendado" : null
   },
   {
     key: "termo_entrega",
@@ -101,16 +85,9 @@ export const CATEGORIAS: CategoriaInfo[] = [
     relevancia: (v) => (ENTREGUE.has(v.situacao) ? "obrigatorio" : v.situacao === "vendido" ? "recomendado" : null)
   },
   {
-    key: "termo_garantia",
-    label: "Termo de Garantia",
-    resumo: "Garantia legal de 90 dias (CDC, art. 26, II), contada da entrega do veículo.",
-    momento: "Entrega",
-    relevancia: (v) => (ENTREGUE.has(v.situacao) ? "recomendado" : v.situacao === "vendido" ? "opcional" : null)
-  },
-  {
     key: "outro",
     label: "Outro documento",
-    resumo: "Declarações e documentos avulsos da venda.",
+    resumo: "Documento avulso da venda, em branco ou de um template da loja.",
     momento: "Qualquer",
     relevancia: () => null
   }
@@ -142,10 +119,7 @@ export function sugerirCategoria(titulo: string | null | undefined): CategoriaDo
   if (!t.trim()) return null;
   if (/\bsinal\b|\breserva\b|\barras\b/.test(t)) return "recibo_sinal";
   if (/\brecibo\b/.test(t)) return "recibo_venda";
-  if (/\bcontrato\b/.test(t)) return "contrato_venda";
-  if (/\btroca\b/.test(t)) return "termo_troca";
   if (/\bprocuracao\b/.test(t)) return "procuracao_transferencia";
   if (/\bentrega\b/.test(t)) return "termo_entrega";
-  if (/\bgarantia\b/.test(t)) return "termo_garantia";
   return null;
 }

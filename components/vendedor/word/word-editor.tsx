@@ -193,8 +193,8 @@ export function WordEditor({
           </button>
         )}
         <button type="button" className="word-action-btn is-primary" onClick={handlePrint}>
-          <Icon name="printer" size={16} />
-          Imprimir / PDF
+          <Icon name="download" size={16} />
+          Baixar
         </button>
       </div>
     </>

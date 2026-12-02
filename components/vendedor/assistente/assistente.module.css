@@ -1,0 +1,277 @@
+/* Botão na tarja escura do /vendedor. */
+.botao {
+  position: relative;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  margin-right: 10px;
+  padding: 0 12px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.06);
+  color: #e4e7ec;
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.botao:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.botao:focus-visible {
+  outline: 2px solid #93c5fd;
+  outline-offset: 2px;
+}
+
+.selo {
+  min-width: 18px;
+  padding: 1px 5px;
+  border-radius: 9px;
+  background: #f79009;
+  color: #1c1300;
+  font-size: 0.7rem;
+  font-weight: 700;
+  line-height: 1.35;
+  text-align: center;
+}
+
+@media (max-width: 720px) {
+  .botao {
+    margin-right: 6px;
+    padding: 0 9px;
+  }
+
+  .botaoTexto {
+    display: none;
+  }
+}
+
+/* ------------------------------------------------------------------ painel */
+.form {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+}
+
+.form input {
+  flex: 1;
+  min-width: 0;
+  height: 40px;
+  padding: 0 12px;
+  border: 1px solid #d0d5dd;
+  border-radius: 10px;
+  font: inherit;
+  font-size: 0.92rem;
+}
+
+.form input:focus {
+  outline: none;
+  border-color: #84adff;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+}
+
+.pendencias {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.grupo {
+  border: 1px solid #e3e8ef;
+  border-radius: 10px;
+  background: #fff;
+}
+
+.grupo summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 12px;
+  color: #344054;
+  font-size: 0.86rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.contagem {
+  padding: 1px 8px;
+  border-radius: 9px;
+  background: #fef0c7;
+  color: #93370d;
+  font-size: 0.76rem;
+}
+
+.pendencia {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 12px;
+  border-top: 1px solid #f0f2f6;
+}
+
+.pendencia > div {
+  min-width: 0;
+}
+
+.pendencia strong,
+.pendencia small {
+  display: block;
+  overflow-wrap: anywhere;
+  font-size: 0.82rem;
+}
+
+.pendencia small {
+  color: #667085;
+}
+
+.pendencia button {
+  flex: none;
+}
+
+.mais {
+  width: 100%;
+  padding: 8px;
+  border: 0;
+  border-top: 1px solid #f0f2f6;
+  background: transparent;
+  color: #1d4ed8;
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.conversa {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.conversa:not(:empty) {
+  margin-top: 14px;
+}
+
+.pessoa,
+.assistente {
+  max-width: 92%;
+  margin: 0;
+  padding: 9px 12px;
+  border-radius: 12px;
+  font-size: 0.88rem;
+  line-height: 1.45;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.pessoa {
+  align-self: flex-end;
+  background: #1d4ed8;
+  color: #fff;
+}
+
+.assistente {
+  align-self: flex-start;
+  background: #f2f4f7;
+  color: #101828;
+}
+
+/* Proposta, escolha e listas usam a largura toda. */
+div.assistente {
+  align-self: stretch;
+  max-width: none;
+}
+
+.texto {
+  margin: 0 0 8px;
+  color: #344054;
+  font-size: 0.86rem;
+}
+
+.opcoes {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.opcao {
+  padding: 9px 12px;
+  border: 1px solid #d0d5dd;
+  border-radius: 10px;
+  background: #fff;
+  color: #101828;
+  font: inherit;
+  font-size: 0.86rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.opcao:hover:not(:disabled) {
+  border-color: #84adff;
+  background: #f5f8ff;
+}
+
+.opcao:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.opcao small {
+  display: block;
+  color: #667085;
+}
+
+.cartao {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px;
+  border: 1px solid #d0d5dd;
+  border-radius: 10px;
+  background: #fff;
+}
+
+.cartao > small {
+  color: #667085;
+}
+
+.linha {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 4px 0 0;
+  font-size: 0.92rem;
+}
+
+.linha > span:first-child {
+  flex: 1 1 100%;
+  color: #475467;
+  font-size: 0.8rem;
+}
+
+.de {
+  color: #98a2b3;
+  text-decoration: line-through;
+}
+
+.aviso {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 4px 0 0;
+  color: #93370d;
+  font-size: 0.82rem;
+}
+
+.acoes {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 8px;
+}

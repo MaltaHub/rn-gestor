@@ -23,6 +23,7 @@ import {
   clausulaPagamento,
   clausulaTransferencia,
   clausulaTroca,
+  descricaoVeiculoTroca,
   descricaoVeiculoVendido,
   garantiaFim,
   descreverDebitos,
@@ -30,6 +31,7 @@ import {
   qualificacaoComprador,
   saldoAPagar,
   simNao,
+  temTroca,
   valorFinal
 } from "@/lib/domain/venda-documentos/clausulas";
 import { formatBRL, formatDataExtenso, formatKm, hojeExtenso } from "@/lib/domain/venda-documentos/formato";
@@ -76,6 +78,18 @@ export const VARIAVEIS_DISPONIVEIS: VariavelInfo[] = [
     grupo: "Cláusulas prontas",
     token: "veiculo.descricao",
     label: "Descrição do veículo",
+    dica: "Modelo, placa, ano, cor, chassi, renavam e KM numa linha."
+  },
+  {
+    grupo: "Cláusulas prontas",
+    token: "recibo.titulo",
+    label: "Título do recibo",
+    dica: "\"Recibo de Venda\" ou \"Recibo de Venda com Troca\", conforme a venda."
+  },
+  {
+    grupo: "Veículo da troca",
+    token: "troca.descricao",
+    label: "Descrição (troca)",
     dica: "Modelo, placa, ano, cor, chassi, renavam e KM numa linha."
   },
   { grupo: "Veículo da troca", token: "troca.modelo", label: "Modelo (troca)" },
@@ -191,7 +205,9 @@ const RESOLVERS: Record<string, (ctx: VendaDocContext) => string | null> = {
   garantia: (c) => clausulaGarantia(c),
   "comprador.qualificacao": (c) => qualificacaoComprador(c),
   "veiculo.descricao": (c) => descricaoVeiculoVendido(c),
+  "recibo.titulo": (c) => (temTroca(c) ? "Recibo de Venda com Troca" : "Recibo de Venda"),
 
+  "troca.descricao": (c) => descricaoVeiculoTroca(c),
   "troca.modelo": (c) => primeiraTroca(c)?.troca?.modelo ?? null,
   "troca.placa": (c) => primeiraTroca(c)?.troca?.placa?.toUpperCase() ?? null,
   "troca.ano": (c) => {

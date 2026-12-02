@@ -3,7 +3,8 @@ import { afterEach, describe, expect, it } from "vitest";
 import { Editor, type JSONContent } from "@tiptap/core";
 import { buildExtensions, resolveDoc } from "@/components/vendedor/word/tiptap-config";
 import { renderDocumentHTML } from "@/components/vendedor/word/print-document";
-import { modeloDaCategoria, modelosDaCategoria } from "@/lib/domain/venda-documentos/modelos";
+import { modeloDaCategoria } from "@/lib/domain/venda-documentos/modelos";
+import { CATEGORIA_KEYS } from "@/lib/domain/venda-documentos/categorias";
 import { amostrasVenda } from "@/lib/domain/venda-documentos/amostras";
 import { camposVazios } from "@/lib/domain/venda-documentos/preflight";
 
@@ -75,21 +76,21 @@ describe("seção condicional no documento", () => {
 
 describe("modelos embutidos no editor real", () => {
   it("todo modelo carrega no schema do editor e renderiza para cada venda de exemplo", () => {
-    for (const categoria of ["recibo_sinal", "recibo_venda", "contrato_venda", "termo_troca", "procuracao_transferencia", "termo_entrega", "termo_garantia", "outro"] as const) {
-      for (const modelo of modelosDaCategoria(categoria)) {
-        editor = new Editor({ element: document.createElement("div"), extensions: buildExtensions(), content: modelo.conteudo as JSONContent });
-        expect(editor.isEmpty).toBe(false);
-        editor.destroy();
-        editor = null;
-        for (const amostra of amostrasVenda(new Date(2026, 5, 9))) {
-          expect(() => renderDocumentHTML(modelo.conteudo as JSONContent, amostra.contexto)).not.toThrow();
-        }
+    for (const categoria of CATEGORIA_KEYS) {
+      const modelo = modeloDaCategoria(categoria);
+      if (!modelo) continue;
+      editor = new Editor({ element: document.createElement("div"), extensions: buildExtensions(), content: modelo.conteudo as JSONContent });
+      expect(editor.isEmpty).toBe(false);
+      editor.destroy();
+      editor = null;
+      for (const amostra of amostrasVenda(new Date(2026, 5, 9))) {
+        expect(() => renderDocumentHTML(modelo.conteudo as JSONContent, amostra.contexto)).not.toThrow();
       }
     }
   });
 
   it("o recibo dinâmico muda a forma de pagamento sem trocar de template", () => {
-    const recibo = modeloDaCategoria("recibo_venda").conteudo as JSONContent;
+    const recibo = modeloDaCategoria("recibo_venda")!.conteudo as JSONContent;
     const [aVista, financiado, troca] = amostrasVenda(new Date(2026, 5, 9));
     const n = (html: string) => html.replace(/\u00a0|&nbsp;/g, " ");
     expect(n(renderDocumentHTML(recibo, aVista.contexto))).toContain("PAGAMENTO À VISTA, VIA PIX");

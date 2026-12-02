@@ -32,6 +32,10 @@ export const ANUNCIO_INSIGHT_CODE = {
 export type AnuncioInsightCode =
   (typeof ANUNCIO_INSIGHT_CODE)[keyof typeof ANUNCIO_INSIGHT_CODE];
 
+export function isAnuncioInsightCode(value: unknown): value is AnuncioInsightCode {
+  return typeof value === "string" && (Object.values(ANUNCIO_INSIGHT_CODE) as string[]).includes(value);
+}
+
 /**
  * Ordem de prioridade: index 0 = exibido primeiro / determina a cor da linha do grid.
  * Reordene este array para mudar qual insight "ganha" visualmente.

@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { fetchVehiclePhotos, type VehiclePhotoItem } from "@/components/ui-grid/api";
 import { matchDocumentType } from "@/components/files/document-slots";
 import { fetchPainelVeiculo } from "@/components/vendedor/api";
+import { useDadosAlterados } from "@/components/vendedor/dados-alterados";
 import { formatPreco } from "@/components/vendedor/format";
 import { Icon } from "@/components/vendedor/ui/icons";
 import { useVendedorAuth } from "@/components/vendedor/use-vendedor-auth";
@@ -75,6 +76,12 @@ export function VehicleDetail({ carroId }: { carroId: string }) {
   const [fotos, setFotos] = useState<VehiclePhotoItem[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [shareOpen, setShareOpen] = useState(false);
+
+  useDadosAlterados(() => {
+    fetchPainelVeiculo(auth, carroId)
+      .then(setPainel)
+      .catch(() => undefined);
+  });
 
   useEffect(() => {
     const controller = new AbortController();

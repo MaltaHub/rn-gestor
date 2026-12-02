@@ -2,7 +2,8 @@ import { expect, test, type Page, type Route } from "@playwright/test";
 
 // Workspace do Word em navegador real (/dev/word-workspace-lab), APIs mockadas:
 // barra de ponta a ponta, lista de placas (rola), painel da placa com checklist
-// e miniaturas, "Novo documento" só pela categoria e a seção condicional.
+// e miniaturas, "Novo documento" só pela categoria, a seção condicional, "Baixar" (o modelo
+// é escolhido sozinho) e a edição de template na tela inteira.
 
 const PLACAS = 30;
 
@@ -94,6 +95,16 @@ async function mockApis(page: Page, criado: { body: Record<string, unknown> | nu
   });
 }
 
+/** Quanto da folha A4 (a 1ª) está à vista no palco, sem rolar. */
+async function fracaoVisivelDaFolha(page: Page) {
+  return page.locator(".word-paper").evaluate((papel) => {
+    const folha = papel.getBoundingClientRect();
+    const alturaFolha = (folha.width * 297) / 210;
+    const visivel = Math.min(window.innerHeight, folha.top + alturaFolha) - Math.max(0, folha.top);
+    return visivel / alturaFolha;
+  });
+}
+
 let criado: { body: Record<string, unknown> | null };
 
 test.beforeEach(async ({ page }) => {
@@ -137,8 +148,53 @@ test("placa → painel com checklist e miniatura → abre o doc com o ribbon na 
   await expect(page.getByTestId("word-bar-ribbon").locator(".word-toolbar")).toBeVisible();
   await expect(page.getByLabel("Categoria do documento")).toHaveValue("recibo_venda");
 
+  // O editor cobre a tela e mostra mais da metade da folha.
+  const app = (await page.getByTestId("word-app").boundingBox())!;
+  expect(app.y).toBe(0);
+  expect(await fracaoVisivelDaFolha(page)).toBeGreaterThan(0.55);
+
   await page.getByRole("button", { name: "Voltar para a placa" }).click();
   await expect(page.getByTestId("word-placa-painel")).toBeVisible();
+});
+
+test("Baixar: usa o modelo certo sem perguntar e abre a impressão com o nome do arquivo", async ({ page }) => {
+  await page.getByTestId("word-placa-c-1").click();
+  await expect(page.getByTestId("word-baixar-termo_entrega")).toBeEnabled();
+  await page.getByTestId("word-baixar-termo_entrega").click();
+
+  // O contexto do mock não tem CPF, chassi...: avisa antes de baixar.
+  const popup = page.waitForEvent("popup");
+  await page.getByRole("button", { name: "Baixar assim mesmo" }).click();
+  expect(await (await popup).title()).toBe("Termo de Entrega - AAA01X0 - Joao da Silva");
+  expect(criado.body).toMatchObject({ categoria: "termo_entrega", titulo: "Termo de Entrega", template_id: null });
+});
+
+test("template: edita na tela inteira, com as ações na barra, e confirma antes de descartar", async ({ page }) => {
+  await page.getByRole("button", { name: /Templates/ }).click();
+  await page.getByTestId("template-manager").getByRole("button", { name: "Personalizar Recibo de Venda" }).click();
+
+  await expect(page.getByTestId("template-manager")).toBeHidden();
+  const editor = page.getByTestId("template-editor");
+  await expect(editor.locator(".word-editor-content")).toContainText("FORMA DE PAGAMENTO");
+  const bar = page.getByTestId("word-bar");
+  await expect(bar.getByTestId("template-categoria")).toHaveValue("recibo_venda");
+  await expect(bar.locator(".word-toolbar")).toBeVisible();
+  expect((await page.getByTestId("word-app").boundingBox())!.y).toBe(0);
+  expect(await fracaoVisivelDaFolha(page)).toBeGreaterThan(0.55);
+
+  // A mesma venda de exemplo muda o documento (com troca, aparece o veículo recebido).
+  await page.getByTestId("template-simular").selectOption({ index: 3 });
+  await page.getByTestId("template-visualizar").click();
+  await expect(page.locator(".word-preview .word-print")).toContainText("VEÍCULO RECEBIDO NA TROCA");
+  await page.getByTestId("template-visualizar").click();
+
+  await bar.getByLabel("Título do template").fill("Meu recibo");
+  await page.getByTestId("template-voltar").click();
+  await page.getByRole("button", { name: "Continuar editando" }).click();
+  await expect(editor).toBeVisible();
+  await page.getByTestId("template-voltar").click();
+  await page.getByRole("button", { name: "Sair sem salvar" }).click();
+  await expect(page.getByTestId("template-manager")).toBeVisible();
 });
 
 test("Novo documento pede só a categoria e já abre o modelo dinâmico", async ({ page }) => {
@@ -178,15 +234,15 @@ test("seção condicional: a etiqueta escolhe a condição e o preview esconde o
   await expect(page.locator(".word-preview .word-print")).toContainText("Clausula da entrada");
 });
 
-test("card do documento com Imprimir à mão; trocar de placa limpa o palco na hora; ordem Recentes/A–Z", async ({ page }) => {
+test("card do documento com Baixar à mão; trocar de placa limpa o palco na hora; ordem Recentes/A–Z", async ({ page }) => {
   await expect(page.getByTestId("word-placas-ordem-recentes")).toHaveAttribute("aria-pressed", "true");
   await page.getByTestId("word-placas-ordem-az").click();
   await expect(page.getByTestId("word-placas-ordem-az")).toHaveAttribute("aria-pressed", "true");
 
   await page.getByTestId("word-placa-c-1").click();
   const card = page.getByTestId("word-doc-doc-1");
-  await expect(card.getByTestId("word-doc-imprimir")).toBeVisible();
-  await expect(card.getByTestId("word-doc-imprimir")).toBeEnabled();
+  await expect(card.getByTestId("word-doc-baixar")).toBeVisible();
+  await expect(card.getByTestId("word-doc-baixar")).toBeEnabled();
 
   // O mock devolve sempre o painel da c-1: a c-2 fica "abrindo" — e o painel
   // da placa anterior NÃO pode continuar na tela.

@@ -43,7 +43,7 @@ const item = {
   documentos: 0
 };
 
-type Estado = { vendaBody: Record<string, unknown> | null };
+type Estado = { vendaBody: Record<string, unknown> | null; docBody?: Record<string, unknown> };
 
 async function mockApis(page: Page, estado: Estado) {
   await page.route("https://viacep.com.br/**", (route) =>
@@ -103,6 +103,11 @@ async function mockApis(page: Page, estado: Estado) {
       return json({ id: "v-1", carro_id: "c-1", estado_venda: estado.vendaBody.estado_venda });
     }
     if (url.pathname.startsWith("/api/v1/documento-templates")) return json([]);
+    if (url.pathname === "/api/v1/venda-documentos/contexto") return json({ placa: "ABC1D23", compradorNome: "Maria da Silva", valorTotal: 65000 });
+    if (url.pathname === "/api/v1/venda-documentos" && method === "POST") {
+      estado.docBody = route.request().postDataJSON() as Record<string, unknown>;
+      return json({ ...estado.docBody, id: "doc-1" });
+    }
     return json({});
   });
 }
@@ -187,6 +192,15 @@ test("vende pelo /vender: comprador obrigatório, frase de pagamento montada e P
   await expect(page.getByTestId("vender-aviso")).toContainText("Venda concluída");
   await expect(page.getByTestId("vender-linha")).toContainText("Vendido");
   await expect(page.getByTestId("vender-doc-recibo_venda")).toContainText("Obrigatório");
+
+  // Um botão por documento: Baixar cria com o modelo certo, sem perguntar nada.
+  const recibo = page.getByTestId("vender-doc-recibo_venda");
+  await expect(recibo.getByRole("button")).toHaveCount(1);
+  const popup = page.waitForEvent("popup");
+  await recibo.getByTestId("vender-baixar-recibo_venda").click();
+  await page.getByRole("button", { name: "Baixar assim mesmo" }).click();
+  expect(await (await popup).title()).toBe("Recibo de Venda - ABC1D23 - Maria da Silva");
+  expect(estado.docBody).toMatchObject({ categoria: "recibo_venda", template_id: null });
 });
 
 test("venda com troca: placa preenche sozinha, propósito declarado e débitos com valor", async ({ page }) => {

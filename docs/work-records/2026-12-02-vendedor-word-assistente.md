@@ -1,0 +1,51 @@
+# 2026-12-02 — Word na tela inteira, documentos automáticos, pendências e assistente
+
+## Pedido
+Kaic: área útil do Word pequena na edição de templates; rodapé com documento e página quando a
+impressão passa de uma folha; um template dinâmico no Recibo de Venda; apagar Termo de Garantia,
+Termo de Troca, Declaração e Contrato de Compra e Venda; documentos escolhidos sozinhos, só com o
+botão de baixar (com troca: recibo com troca e procuração); confirmar a pendência de preço do
+anúncio deve atualizar o preço; assistente de IA no /vendedor, barato e seguro, que também lê e
+confirma as pendências.
+
+## O que mudou
+- Banco: **nada**. O CHECK das categorias ainda aceita as três que saíram; nenhum documento as usa.
+- Documentos: um `reciboVenda` (título e bloco da troca por variável/seção condicional), procuração
+  com o veículo da troca, `escolhaAutomatica` sem pergunta, "Baixar" no /vender e no /word. O
+  template estático da loja continua existindo, mas só entra à mão.
+- Impressão: `paginas-impressao.ts` só age com duas folhas ou mais (a de uma folha não muda).
+- Word: `TemplateEditor` no palco; editando, o Word cobre a tarja; ribbon numa linha; zoom automático.
+- Pendência de preço: `confirmarPendenciaAnuncio` grava em `anuncios.valor_anuncio` o preço de tabela
+  do veículo. Continua sendo do VENDEDOR porque o valor nunca vem do cliente.
+- Assistente: `lib/domain/assistente/**`, `app/api/v1/vendedor/assistente/**`,
+  `components/vendedor/assistente/**`. A IA só traduz o texto; veículo, valores, cargo e gravação são
+  do código. Sem tabela nova e sem memória no servidor. `lib/api/claude.ts` é comum com o bot.
+
+### Casos de uso do assistente
+| Pedido | Cargo | Regra |
+|---|---|---|
+| Preço | SECRETARIO+ | Pergunta tabela × anúncio × os dois se não foi dito; avisa variação ≥ 15% |
+| KM, local, chave reserva, manual | SECRETARIO+ | KM menor avisa; local só do cadastro |
+| IPVA pago | VENDEDOR+ | Só sobe o ano (mesma regra da venda) |
+| Confirmar preço do anúncio | VENDEDOR+ | Anúncio := tabela |
+| Fotos | VENDEDOR+ | Reconfere a pasta; não dá para confirmar sem foto |
+| Envelope: guardar / registrar | VENDEDOR+ | Registro exige onde está |
+
+Fora disso (vender, excluir, criar, outro campo, dois pedidos juntos) ele não faz.
+
+## Verificação
+Ver o relatório da entrega: `tsc`, lint e unitários tocados localmente; suíte e E2E na nuvem. A
+chamada real à IA não foi exercitada (sem `ANTHROPIC_API_KEY`).
+
+## Riscos e rollback
+- Reverter o commit basta (sem migration).
+- "Baixar" usa a tela de impressão do navegador. PDF direto do servidor foi descartado: o Chromium da
+  Vercel não tem Arial/Times e o documento sairia diferente do editor.
+- Custo: Haiku, cerca de mil tokens por pedido; freio de 15 pedidos/minuto por pessoa e por
+  instância. O limite de gasto do Console da Anthropic é a trava de verdade.
+
+## Pendente
+- `ANTHROPIC_API_KEY` na Vercel (Kaic) e limite de gasto no Console.
+- Texto da procuração: o Kaic vai ajustar ("Personalizar").
+- 8 anúncios já estavam "verificados" com preço diferente da tabela (regra antiga): não aparecem como
+  pendência; não mexi neles.

@@ -12,7 +12,7 @@ export default function WordWorkspaceLabPage() {
   // Altura fixa como a do shell do /vendedor: a lista de placas rola por dentro.
   return (
     <div style={{ height: "100dvh", display: "flex", flexDirection: "column" }}>
-      <WordWorkspace authOverride={{ accessToken: "lab", devRole: undefined }} />
+      <WordWorkspace authOverride={{ accessToken: "lab", devRole: undefined }} podeGerirTemplates />
     </div>
   );
 }

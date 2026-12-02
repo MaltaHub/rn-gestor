@@ -4,13 +4,13 @@ import { describe, expect, it } from "vitest";
 import { CATEGORIA_KEYS, CATEGORIAS, sugerirCategoria } from "@/lib/domain/venda-documentos/categorias";
 import { categoriaDoDocumento, montarChecklist, resumoChecklist } from "@/lib/domain/venda-documentos/checklist";
 import { avaliarCondicao, CONDICOES } from "@/lib/domain/venda-documentos/condicoes";
-import { modeloDaCategoria, modelosDaCategoria, type DocNode } from "@/lib/domain/venda-documentos/modelos";
+import { modeloDaCategoria, type DocNode } from "@/lib/domain/venda-documentos/modelos";
 import { amostrasVenda } from "@/lib/domain/venda-documentos/amostras";
 import { isTokenConhecido } from "@/lib/domain/venda-documentos/variables";
 import { situacaoDaVenda } from "@/lib/domain/vendas/situacao";
 
 describe("catálogo de categorias", () => {
-  it("o CHECK da migration tem exatamente as chaves do catálogo", () => {
+  it("o CHECK da migration aceita todas as chaves do catálogo", () => {
     const sql = readFileSync(path.join(process.cwd(), "supabase/migrations/20261109180000_documentos_venda_categoria.sql"), "utf8");
     for (const key of CATEGORIA_KEYS) expect(sql).toContain(`'${key}'`);
     expect(CATEGORIAS.map((c) => c.key)).toEqual([...CATEGORIA_KEYS]);
@@ -40,23 +40,25 @@ describe("situação da venda", () => {
 describe("checklist documental", () => {
   const base = { temEntrada: false, temTroca: false, tipoTransferencia: "loja" };
 
-  it("vendido: recibo obrigatório; contrato, procuração e entrega recomendados", () => {
+  it("vendido: recibo obrigatório; procuração e entrega recomendadas", () => {
     const itens = montarChecklist({ ...base, situacao: "vendido" }, []);
     const porChave = Object.fromEntries(itens.map((item) => [item.categoria.key, item.relevancia]));
     expect(porChave.recibo_venda).toBe("obrigatorio");
-    expect(porChave.contrato_venda).toBe("recomendado");
     expect(porChave.procuracao_transferencia).toBe("recomendado");
     expect(porChave.termo_entrega).toBe("recomendado");
-    expect(porChave.termo_troca).toBeUndefined();
     expect(resumoChecklist(itens).obrigatoriosPendentes).toBe(1);
   });
 
-  it("troca torna o termo da troca obrigatório; entregue exige o termo de entrega", () => {
+  it("troca torna a procuração obrigatória; entregue exige o termo de entrega", () => {
     const itens = montarChecklist({ ...base, situacao: "entregue", temTroca: true }, []);
     const porChave = Object.fromEntries(itens.map((item) => [item.categoria.key, item.relevancia]));
-    expect(porChave.termo_troca).toBe("obrigatorio");
+    expect(porChave.procuracao_transferencia).toBe("obrigatorio");
     expect(porChave.termo_entrega).toBe("obrigatorio");
-    expect(porChave.termo_garantia).toBe("recomendado");
+  });
+
+  it("transferência por conta do cliente e sem troca: não pede procuração", () => {
+    const itens = montarChecklist({ ...base, situacao: "vendido", tipoTransferencia: "cliente" }, []);
+    expect(itens.some((item) => item.categoria.key === "procuracao_transferencia")).toBe(false);
   });
 
   it("documento gerado tira a pendência e a via assinada aparece como arquivada", () => {
@@ -102,20 +104,22 @@ function condicoes(node: DocNode, out: string[] = []): string[] {
 }
 
 describe("modelos embutidos", () => {
-  it("toda categoria tem modelo e só usa variáveis e condições conhecidas", () => {
+  it("toda categoria (menos Outro) tem UM modelo, só com variáveis e condições conhecidas", () => {
     const conhecidas = new Set(CONDICOES.map((c) => c.key));
     for (const categoria of CATEGORIA_KEYS) {
-      expect(modeloDaCategoria(categoria).id).toBe(`modelo:${categoria}`);
-      for (const modelo of modelosDaCategoria(categoria)) {
-        expect(modelo.categoria).toBe(categoria);
-        for (const token of tokens(modelo.conteudo)) expect(isTokenConhecido(token), `${modelo.id}: ${token}`).toBe(true);
-        for (const condicao of condicoes(modelo.conteudo)) expect(conhecidas.has(condicao), `${modelo.id}: ${condicao}`).toBe(true);
+      const modelo = modeloDaCategoria(categoria);
+      if (categoria === "outro") {
+        expect(modelo).toBeNull();
+        continue;
       }
+      expect(modelo?.id).toBe(`modelo:${categoria}`);
+      for (const token of tokens(modelo!.conteudo)) expect(isTokenConhecido(token), `${categoria}: ${token}`).toBe(true);
+      for (const condicao of condicoes(modelo!.conteudo)) expect(conhecidas.has(condicao), `${categoria}: ${condicao}`).toBe(true);
     }
   });
 
   it("o recibo é UM template para todos os pagamentos (cláusula, não texto fixo)", () => {
-    const recibo = modeloDaCategoria("recibo_venda");
+    const recibo = modeloDaCategoria("recibo_venda")!;
     expect(tokens(recibo.conteudo)).toContain("pagamento");
     expect(JSON.stringify(recibo.conteudo)).not.toMatch(/COM ENTRADA/);
   });

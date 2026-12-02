@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useAuthSessionState } from "@/components/auth/auth-provider";
 import { fetchPainelVeiculo } from "@/components/vendedor/api";
+import { useDadosAlterados } from "@/components/vendedor/dados-alterados";
 import { useListaPreferencias, useNavRecolhida } from "@/components/vendedor/lista-preferencias";
 import { Icon } from "@/components/vendedor/ui/icons";
 import { useVendedorAuth } from "@/components/vendedor/use-vendedor-auth";
@@ -61,6 +62,10 @@ export function VenderWorkspace() {
     },
     [auth]
   );
+
+  useDadosAlterados(() => {
+    if (carroId) void carregar(carroId);
+  });
 
   useEffect(() => {
     syncUrl(carroId);

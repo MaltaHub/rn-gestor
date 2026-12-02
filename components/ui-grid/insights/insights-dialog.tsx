@@ -42,7 +42,7 @@ export function InsightsDialog(props: {
   onReveal: (rowId: string) => void;
   /** Seleciona todas as linhas de um problema (ações em massa). */
   onSelectRows: (rowIds: string[]) => void;
-  /** Anúncios: marcar o insight da linha como verificado. */
+  /** Anúncios: confirmar que o preço já foi trocado no anúncio (grava o preço de tabela na linha). */
   onVerify?: (occurrence: GridInsightOccurrence) => Promise<void>;
 }) {
   const { occurrences, onReveal } = props;
@@ -175,15 +175,16 @@ export function InsightsDialog(props: {
                     </span>
                   ) : null}
                   <span className={dialogStyles.spacer} />
-                  {props.onVerify && current.anuncioCode && !current.rowId.startsWith("missing:") ? (
+                  {props.onVerify && current.anuncioCode === "ATUALIZAR_ANUNCIO" && !current.rowId.startsWith("missing:") ? (
                     <button
                       type="button"
                       className={styles.linkBtn}
                       onClick={() => void verify(current)}
                       disabled={busyKey === group.key}
+                      title="Já troquei o preço no anúncio: grava o preço de tabela aqui"
                       data-testid={`insight-verify-${id}`}
                     >
-                      {busyKey === group.key ? "Marcando…" : "Marcar verificado"}
+                      {busyKey === group.key ? "Confirmando…" : "Anúncio atualizado"}
                     </button>
                   ) : null}
                   <button

@@ -42,7 +42,7 @@ test("fidelidade: logo flutuante imprime na MESMA posicao do editor (sobrepondo 
   expect(editorOverlap).toBe(true);
 
   const popupPromise = page.waitForEvent("popup");
-  await page.getByRole("button", { name: "Imprimir / PDF" }).click();
+  await page.getByRole("button", { name: "Baixar" }).click();
   const popup = await popupPromise;
   await popup.waitForLoadState("domcontentloaded");
 
@@ -65,4 +65,42 @@ test("fidelidade: logo flutuante imprime na MESMA posicao do editor (sobrepondo 
   expect(Math.abs(print.imgMm.top - editorImgMm.top)).toBeLessThan(1);
   // E a sobreposicao com a frase acontece no print igual ao editor.
   expect(print.overlap).toBe(true);
+  // Uma folha so: o documento sai como sempre, sem rodape.
+  await expect(popup.locator(".word-print-page")).toHaveCount(0);
+  await expect(popup.locator(".word-print-footer")).toHaveCount(0);
+});
+
+test("duas folhas: cada uma com a sua margem e o rodape com o documento e a pagina", async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.goto("/dev/word-lab", { waitUntil: "networkidle" });
+  const content = page.locator(".word-editor-content");
+  await expect(content).toContainText("Contrato", { timeout: 60_000 });
+  await content.click();
+  await page.keyboard.press("Control+End");
+  await page.getByRole("button", { name: /Quebra de página/ }).click();
+  await page.keyboard.type("Texto da segunda folha");
+
+  const popupPromise = page.waitForEvent("popup");
+  await page.getByRole("button", { name: "Baixar" }).click();
+  const popup = await popupPromise;
+  const folhas = popup.locator(".word-print-page");
+  await expect(folhas).toHaveCount(2);
+  await expect(folhas.nth(0).locator(".word-print-footer")).toContainText("Página 1 de 2");
+  await expect(folhas.nth(1).locator(".word-print-footer")).toContainText("Página 2 de 2");
+  await expect(folhas.nth(1)).toContainText("Texto da segunda folha");
+  const titulo = await popup.title();
+  await expect(folhas.nth(1).locator(".word-print-footer")).toContainText(titulo);
+
+  // No papel sao exatamente duas folhas A4, com o rodape dentro da folha.
+  const medidas = await folhas.evaluateAll((els) =>
+    els.map((el) => {
+      const folha = el.getBoundingClientRect();
+      const rodape = el.querySelector(".word-print-footer")!.getBoundingClientRect();
+      return { altura: folha.height, sobra: folha.bottom - rodape.bottom };
+    })
+  );
+  for (const medida of medidas) {
+    expect(medida.altura).toBeLessThanOrEqual((297 * 96) / 25.4);
+    expect(medida.sobra).toBeGreaterThan(0);
+  }
 });

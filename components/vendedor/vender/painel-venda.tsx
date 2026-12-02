@@ -2,13 +2,12 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import type { JSONContent } from "@tiptap/core";
 import { FocusDialog, dialogStyles } from "@/components/ui/dialog/focus-dialog";
 import { confirmDialog } from "@/components/ui/dialog/confirm";
 import type { RequestAuth } from "@/components/ui-grid/types";
 import { DOCUMENT_TYPES, matchDocumentType } from "@/components/files/document-slots";
-import { checklistDoPainel, estadoDoItem, vendaTemTroca } from "@/components/vendedor/checklist-painel";
+import { checklistDoPainel, estadoDoItem } from "@/components/vendedor/checklist-painel";
 import { cancelarVenda, concluirVenda, desfazerEntrega, registrarEntrega } from "@/components/vendedor/api";
 import { formatPreco, formatValor } from "@/components/vendedor/format";
 import { Icon } from "@/components/vendedor/ui/icons";
@@ -19,7 +18,7 @@ import { useNovoDocumento } from "@/components/vendedor/word/use-novo-documento"
 import { VendaWizard, type ModoSalvar } from "@/components/vendedor/vender/venda-wizard";
 import styles from "@/components/vendedor/vender/vender.module.css";
 import { clausulaPagamento, clausulaTransferencia, descreverDebitos } from "@/lib/domain/venda-documentos/clausulas";
-import type { CategoriaDocumento } from "@/lib/domain/venda-documentos/categorias";
+import type { ItemChecklist } from "@/lib/domain/venda-documentos/checklist";
 import { formatDataCurta } from "@/lib/domain/venda-documentos/formato";
 import { ETAPAS_VENDA, hojeIso, SITUACAO_LABEL, type SituacaoVenda } from "@/lib/domain/vendas/situacao";
 import type { PainelVeiculo } from "@/lib/domain/vendedor/types";
@@ -64,8 +63,8 @@ function Linha({ situacao }: { situacao: SituacaoVenda }) {
 
 /**
  * Painel de UM veículo no /vender: situação na linha do tempo, a ação certa
- * para o momento (iniciar, concluir, entregar), os documentos Word da venda
- * (gerar/abrir/imprimir) e os arquivos da pasta do veículo. O fluxo da venda
+ * para o momento (iniciar, concluir, entregar), os documentos da venda (só Baixar: o
+ * modelo é escolhido sozinho) e os arquivos da pasta do veículo. O fluxo da venda
  * abre aqui mesmo.
  */
 export function PainelVenda({
@@ -89,11 +88,11 @@ export function PainelVenda({
   onAtualizar: () => void;
   onVoltar: () => void;
 }) {
-  const router = useRouter();
   const { carro, venda, situacao } = painel;
   const [acao, setAcao] = useState<Acao>(null);
   const [ocupado, setOcupado] = useState(false);
   const [aviso, setAviso] = useState<{ tom: "ok" | "erro"; texto: string } | null>(null);
+  const [baixando, setBaixando] = useState<string | null>(null);
   const novoDocumento = useNovoDocumento(auth);
   const checklist = useMemo(() => (venda ? checklistDoPainel(painel) : []), [painel, venda]);
 
@@ -126,9 +125,9 @@ export function PainelVenda({
       tom: "ok",
       texto:
         modo === "reserva"
-          ? "Reserva salva: o veículo está RESERVADO. Gere o recibo de sinal se houve entrada."
+          ? "Reserva salva: o veículo está RESERVADO. Baixe o recibo de sinal se houve entrada."
           : modo === "concluir"
-            ? "Venda concluída: o veículo está VENDIDO. Agora gere o Recibo de Venda e os termos abaixo."
+            ? "Venda concluída: o veículo está VENDIDO. Baixe os documentos da venda abaixo."
             : "Alterações salvas — os documentos já usam os dados novos."
     });
     onAtualizar();
@@ -148,8 +147,8 @@ export function PainelVenda({
         tom: "ok",
         texto:
           acao.tipo === "concluir"
-            ? "Venda concluída: o veículo está VENDIDO. Gere o Recibo de Venda."
-            : `Entrega registrada em ${formatDataCurta(acao.data)}. Garantia legal de 90 dias contando — gere o Termo de Entrega.`
+            ? "Venda concluída: o veículo está VENDIDO. Baixe o Recibo de Venda."
+            : `Entrega registrada em ${formatDataCurta(acao.data)}. Garantia legal de 90 dias contando — baixe o Termo de Entrega.`
       });
       setAcao(null);
       onAtualizar();
@@ -191,23 +190,23 @@ export function PainelVenda({
     }
   }
 
-  async function gerar(categoria: CategoriaDocumento) {
-    if (!venda) return;
+  /** O documento já gerado ou, na primeira vez, um novo com o modelo certo para esta venda. */
+  async function baixar(item: ItemChecklist) {
+    if (!venda || baixando) return;
+    const existente = item.documentos[0];
+    setBaixando(item.categoria.key);
     try {
-      const doc = await novoDocumento.criarDaCategoria(venda.id, categoria, { temTroca: vendaTemTroca(painel) });
-      if (doc) router.push(`/vendedor/word?carro=${carro.id}&doc=${doc.id}`);
-    } catch (err) {
-      setAviso({ tom: "erro", texto: err instanceof Error ? err.message : "Falha ao gerar o documento." });
-    }
-  }
-
-  async function imprimir(docId: string) {
-    if (!venda) return;
-    try {
-      const [doc, ctx] = await Promise.all([fetchDocumento(auth, docId), fetchVendaDocContext(auth, venda.id)]);
+      const [doc, ctx] = await Promise.all([
+        existente ? fetchDocumento(auth, existente.id) : novoDocumento.criarDaCategoria(venda.id, item.categoria.key),
+        fetchVendaDocContext(auth, venda.id)
+      ]);
+      if (!doc) return;
+      if (!existente) onAtualizar();
       await conferirEImprimir(doc.conteudo as JSONContent, ctx, doc.titulo);
     } catch (err) {
-      setAviso({ tom: "erro", texto: err instanceof Error ? err.message : "Falha ao preparar a impressão." });
+      setAviso({ tom: "erro", texto: err instanceof Error ? err.message : "Falha ao baixar o documento." });
+    } finally {
+      setBaixando(null);
     }
   }
 
@@ -433,30 +432,6 @@ export function PainelVenda({
             <section className={styles.card} aria-label="Documentos da venda" data-testid="vender-documentos">
               <div className={styles.cardHead}>
                 <h2 className={styles.cardTitle}>Documentos da venda</h2>
-                <span className={styles.spacer} />
-                {venda ? (
-                  <button
-                    type="button"
-                    className={`${styles.btn} ${styles.small}`}
-                    onClick={() =>
-                      void novoDocumento
-                        .escolherECriar(
-                          venda.id,
-                          Object.fromEntries(checklist.map((item) => [item.categoria.key, item.relevancia])),
-                          Object.fromEntries(checklist.map((item) => [item.categoria.key, item.documentos.length])),
-                          { temTroca: vendaTemTroca(painel) }
-                        )
-                        .then((doc) => {
-                          if (doc) router.push(`/vendedor/word?carro=${carro.id}&doc=${doc.id}`);
-                        })
-                        .catch((err: unknown) => setAviso({ tom: "erro", texto: err instanceof Error ? err.message : "Falha ao criar o documento." }))
-                    }
-                    data-testid="vender-novo-documento"
-                  >
-                    <Icon name="fileplus" size={14} />
-                    Novo
-                  </button>
-                ) : null}
               </div>
               {!venda ? (
                 <p className={styles.cardSub}>Os documentos nascem da venda — inicie a venda primeiro.</p>
@@ -466,7 +441,6 @@ export function PainelVenda({
                 <ul className={styles.docList}>
                   {checklist.map((item) => {
                     const estado = estadoDoItem(item);
-                    const doc = item.documentos[0];
                     return (
                       <li key={item.categoria.key} className={styles.docRow} data-estado={estado} data-testid={`vender-doc-${item.categoria.key}`}>
                         <span className={styles.docIcon}>
@@ -481,26 +455,17 @@ export function PainelVenda({
                           </span>
                         </span>
                         <span className={styles.docActions}>
-                          {doc ? (
-                            <>
-                              <button type="button" className={styles.linkBtn} onClick={() => void imprimir(doc.id)}>
-                                Imprimir
-                              </button>
-                              <Link className={styles.linkBtn} href={`/vendedor/word?carro=${carro.id}&doc=${doc.id}`}>
-                                Abrir
-                              </Link>
-                            </>
-                          ) : (
-                            <button
-                              type="button"
-                              className={styles.linkBtn}
-                              onClick={() => void gerar(item.categoria.key)}
-                              disabled={novoDocumento.criando === item.categoria.key}
-                              data-testid={`vender-gerar-${item.categoria.key}`}
-                            >
-                              {novoDocumento.criando === item.categoria.key ? "Gerando..." : "Gerar"}
-                            </button>
-                          )}
+                          <button
+                            type="button"
+                            className={styles.linkBtn}
+                            onClick={() => void baixar(item)}
+                            disabled={baixando !== null}
+                            aria-label={`Baixar ${item.categoria.label}`}
+                            data-testid={`vender-baixar-${item.categoria.key}`}
+                          >
+                            <Icon name="download" size={15} />
+                            {baixando === item.categoria.key ? "Preparando..." : "Baixar"}
+                          </button>
                         </span>
                       </li>
                     );
@@ -596,7 +561,6 @@ export function PainelVenda({
         </label>
       </FocusDialog>
 
-      {novoDocumento.dialogos}
     </div>
   );
 }

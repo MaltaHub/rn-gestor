@@ -17,9 +17,9 @@ import type { PainelVeiculo } from "@/lib/domain/vendedor/types";
 const RELEVANCIA_HINT = { obrigatorio: "Obrigatório", recomendado: "Recomendado", opcional: "Opcional" } as const;
 
 /**
- * Tudo da placa no Word: o veículo e a venda, o checklist dos documentos da
- * venda (gera uma categoria em um clique) e as miniaturas reais dos documentos,
- * cada uma com Imprimir à mão (confere os campos vazios antes).
+ * Tudo da placa no Word: o veículo e a venda, os documentos que a venda pede (Baixar já usa
+ * o modelo certo e confere os campos vazios) e as miniaturas reais dos documentos, que abrem
+ * no editor.
  */
 export function PlacaPainel({
   painel,
@@ -27,10 +27,10 @@ export function PlacaPainel({
   documentos,
   contexto,
   criando,
-  onGerar,
+  onBaixarCategoria,
   onNovo,
   onAbrir,
-  onImprimir,
+  onBaixar,
   onExcluir
 }: {
   painel: PainelVeiculo;
@@ -38,10 +38,10 @@ export function PlacaPainel({
   documentos: VendaDocumentoRow[] | null;
   contexto: VendaDocContext | null;
   criando: string | null;
-  onGerar: (categoria: CategoriaDocumento) => void;
+  onBaixarCategoria: (categoria: CategoriaDocumento) => void;
   onNovo: () => void;
   onAbrir: (docId: string) => void;
-  onImprimir: (doc: VendaDocumentoRow) => void;
+  onBaixar: (doc: VendaDocumentoRow) => void;
   onExcluir: (doc: VendaDocumentoRow) => void;
 }) {
   const { carro, venda } = painel;
@@ -82,7 +82,7 @@ export function PlacaPainel({
         <div className={styles.empty}>
           <Icon name="file" size={28} />
           <p>
-            <strong>{carro.placa}</strong> ainda não tem venda registrada. Os documentos (recibo, contrato, termos) nascem da venda —
+            <strong>{carro.placa}</strong> ainda não tem venda registrada. Os documentos (recibo, procuração, termo de entrega) nascem da venda —
             registre-a no Vender e volte aqui.
           </p>
           <Link className={`${styles.btn} ${styles.btnPrimary}`} href={`/vendedor/vender?carro=${carro.id}`}>
@@ -94,7 +94,7 @@ export function PlacaPainel({
           <section className={styles.section} aria-label="Checklist dos documentos da venda">
             <div className={styles.sectionHead}>
               <h2 className={styles.sectionTitle}>Documentos desta venda</h2>
-              <span className={styles.sectionSub}>O que a situação atual pede — gere com um clique.</span>
+              <span className={styles.sectionSub}>O que esta venda pede. O modelo já vem escolhido: é só baixar.</span>
             </div>
             <div className={styles.checklist}>
               {checklist.map((item) => {
@@ -112,36 +112,17 @@ export function PlacaPainel({
                           : RELEVANCIA_HINT[estado]}
                       </span>
                     </span>
-                    {estado === "gerado" ? (
-                      <span className={styles.checkActions}>
-                        <button
-                          type="button"
-                          className={styles.linkBtn}
-                          onClick={() => {
-                            const doc = documentos?.find((d) => d.id === item.documentos[0].id);
-                            if (doc) onImprimir(doc);
-                          }}
-                          disabled={!contexto || !documentos?.some((d) => d.id === item.documentos[0].id)}
-                          title={`Imprimir ${item.categoria.label}`}
-                          aria-label={`Imprimir ${item.categoria.label}`}
-                        >
-                          <Icon name="printer" size={15} />
-                        </button>
-                        <button type="button" className={styles.linkBtn} onClick={() => onAbrir(item.documentos[0].id)}>
-                          Abrir
-                        </button>
-                      </span>
-                    ) : (
-                      <button
-                        type="button"
-                        className={styles.linkBtn}
-                        onClick={() => onGerar(item.categoria.key)}
-                        disabled={criando === item.categoria.key}
-                        data-testid={`word-gerar-${item.categoria.key}`}
-                      >
-                        {criando === item.categoria.key ? "Gerando..." : "Gerar"}
-                      </button>
-                    )}
+                    <button
+                      type="button"
+                      className={styles.linkBtn}
+                      onClick={() => onBaixarCategoria(item.categoria.key)}
+                      disabled={!contexto || documentos === null || criando !== null}
+                      aria-label={`Baixar ${item.categoria.label}`}
+                      data-testid={`word-baixar-${item.categoria.key}`}
+                    >
+                      <Icon name="download" size={15} />
+                      {criando === item.categoria.key ? "Preparando..." : "Baixar"}
+                    </button>
                   </div>
                 );
               })}
@@ -184,13 +165,13 @@ export function PlacaPainel({
                       <button
                         type="button"
                         className={`${styles.btn} ${styles.btnPrimary} ${styles.thumbPrint}`}
-                        onClick={() => onImprimir(doc)}
+                        onClick={() => onBaixar(doc)}
                         disabled={!contexto}
-                        title={contexto ? `Imprimir "${doc.titulo}"` : "Carregando os dados da venda..."}
-                        data-testid="word-doc-imprimir"
+                        title={contexto ? `Salvar em PDF ou imprimir "${doc.titulo}"` : "Carregando os dados da venda..."}
+                        data-testid="word-doc-baixar"
                       >
-                        <Icon name="printer" size={16} />
-                        Imprimir
+                        <Icon name="download" size={16} />
+                        Baixar
                       </button>
                       <button type="button" className={styles.iconBtn} title="Editar" aria-label={`Editar documento ${doc.titulo}`} onClick={() => onAbrir(doc.id)}>
                         <Icon name="edit" size={16} />

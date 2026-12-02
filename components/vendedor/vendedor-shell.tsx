@@ -7,6 +7,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { AuthStatusCard } from "@/components/auth/auth-status-card";
 import { useAuthActionsContext, useAuthSessionState } from "@/components/auth/auth-provider";
 import { Icon, type IconName } from "@/components/vendedor/ui/icons";
+import { AssistenteBotao } from "@/components/vendedor/assistente/assistente-botao";
 import { registrarServiceWorker, useInstalacao } from "@/components/vendedor/pwa/pwa-client";
 import { hasRequiredRole, type AppRole } from "@/lib/domain/access";
 import styles from "@/components/vendedor/shell.module.css";
@@ -115,6 +116,7 @@ export function VendedorShell({ children }: { children: ReactNode }) {
             <span>Instalar app</span>
           </button>
         ) : null}
+        <AssistenteBotao />
         <span className={styles.who} title={actor.userName ?? undefined}>
           {actor.userName}
         </span>

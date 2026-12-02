@@ -4567,7 +4567,7 @@ export function HolisticSheet({
       await verifyAnuncioInsight({ id: occurrence.rowId, code: occurrence.anuncioCode ?? "ATUALIZAR_ANUNCIO", requestAuth });
       await loadGrid();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Falha ao marcar o insight como verificado.");
+      setError(err instanceof Error ? err.message : "Falha ao confirmar a pendência do anúncio.");
     }
   }
 

@@ -29,7 +29,7 @@ export type GridInsightOccurrence = {
   placa: string | null;
   /** O caso desta linha (o card da fila descreve a ocorrência da vez). */
   detail: string;
-  /** Anúncio: o insight pode ser marcado como verificado. */
+  /** Anúncio: código da pendência (a de preço pode ser confirmada). */
   anuncioCode?: AnuncioInsightCode;
 };
 

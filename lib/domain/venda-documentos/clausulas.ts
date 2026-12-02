@@ -114,6 +114,12 @@ export function descricaoVeiculoVendido(ctx: VendaDocContext): string {
   });
 }
 
+/** O (primeiro) veículo recebido na troca, por completo. */
+export function descricaoVeiculoTroca(ctx: VendaDocContext): string {
+  const troca = primeiraTroca(ctx)?.troca;
+  return troca ? descreverVeiculo({ ...troca, completo: true }) : "";
+}
+
 function parcelas(qtde: number | null | undefined, valor: number | null | undefined): string {
   if (!isNumero(qtde) || qtde <= 0) return "";
   const parcela = valorComExtenso(valor);

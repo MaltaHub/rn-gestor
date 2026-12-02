@@ -7,7 +7,8 @@ import { confirmDialog } from "@/components/ui/dialog/confirm";
 import type { RequestAuth } from "@/components/ui-grid/types";
 import { useAuthSessionState } from "@/components/auth/auth-provider";
 import { fetchPainelVeiculo } from "@/components/vendedor/api";
-import { checklistDoPainel, vendaTemTroca } from "@/components/vendedor/checklist-painel";
+import { useDadosAlterados } from "@/components/vendedor/dados-alterados";
+import { checklistDoPainel } from "@/components/vendedor/checklist-painel";
 import { useListaPreferencias } from "@/components/vendedor/lista-preferencias";
 import { Icon } from "@/components/vendedor/ui/icons";
 import { useVendedorAuth } from "@/components/vendedor/use-vendedor-auth";
@@ -16,6 +17,7 @@ import { AbrindoVeiculo, SituacaoBadge, VeiculoFiltros, VeiculoLista } from "@/c
 import { deleteDocumento, fetchDocumentosVenda, fetchVendaDocContext } from "@/components/vendedor/word/api";
 import { conferirEImprimir } from "@/components/vendedor/word/imprimir";
 import { PlacaPainel } from "@/components/vendedor/word/placa-painel";
+import type { TemplateEmEdicao } from "@/components/vendedor/word/template-editor";
 import { EMPTY_DOC } from "@/components/vendedor/word/tiptap-config";
 import { useNovoDocumento } from "@/components/vendedor/word/use-novo-documento";
 import { WordEditor } from "@/components/vendedor/word/word-editor";
@@ -27,6 +29,7 @@ import type { PainelVeiculo, SituacaoFiltro, VeiculoVendedorItem } from "@/lib/d
 
 // Gestão de templates só abre para GERENTE+: o código vem sob demanda.
 const TemplateManager = dynamic(() => import("@/components/vendedor/word/template-manager").then((m) => m.TemplateManager), { ssr: false });
+const TemplateEditor = dynamic(() => import("@/components/vendedor/word/template-editor").then((m) => m.TemplateEditor), { ssr: false });
 
 const FILTROS_WORD: SituacaoFiltro[] = ["vendido", "reservado", "entregue", "finalizado", "disponivel"];
 
@@ -43,20 +46,27 @@ function syncUrl(carroId: string | null, docId: string | null) {
 
 /**
  * Word do vendedor: escolhe a placa na lista (por situação; ordem Recentes ou
- * A–Z) e vê TUDO dela — veículo, venda, checklist dos documentos e as
- * miniaturas (com Imprimir direto). "Novo documento" pede só a categoria. O
- * documento abre no editor com o cabeçalho e o ribbon na barra fixa do topo
- * (portais do WordEditor/WordSurface).
+ * A–Z) e vê TUDO dela — veículo, venda, os documentos que a venda pede (Baixar) e as
+ * miniaturas. "Novo documento" pede só a categoria. Documento e template abrem no editor,
+ * que cobre a tela inteira (inclusive a tarja do /vendedor) com o cabeçalho e o ribbon na
+ * barra fixa do topo (portais do WordEditor/TemplateEditor/WordSurface).
  */
 export function WordWorkspace({
   authOverride,
   initialCarroId = null,
-  initialDocId = null
-}: { authOverride?: RequestAuth; initialCarroId?: string | null; initialDocId?: string | null } = {}) {
+  initialDocId = null,
+  podeGerirTemplates
+}: {
+  authOverride?: RequestAuth;
+  initialCarroId?: string | null;
+  initialDocId?: string | null;
+  /** Só para o laboratório, que não tem sessão (a API exige o cargo de qualquer jeito). */
+  podeGerirTemplates?: boolean;
+} = {}) {
   const sessionAuth = useVendedorAuth();
   const auth = authOverride ?? sessionAuth;
   const { actor } = useAuthSessionState();
-  const canManageTemplates = actor?.role === "GERENTE" || actor?.role === "ADMINISTRADOR";
+  const canManageTemplates = podeGerirTemplates ?? (actor?.role === "GERENTE" || actor?.role === "ADMINISTRADOR");
 
   const { q, setQ, ordem, setOrdem } = useListaPreferencias();
   const [situacao, setSituacao] = useState<SituacaoFiltro>("vendido");
@@ -71,6 +81,7 @@ export function WordWorkspace({
   const [contexto, setContexto] = useState<VendaDocContext | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [managerOpen, setManagerOpen] = useState(false);
+  const [template, setTemplate] = useState<TemplateEmEdicao | null>(null);
   const [barHeadEl, setBarHeadEl] = useState<HTMLDivElement | null>(null);
   const [barRibbonEl, setBarRibbonEl] = useState<HTMLDivElement | null>(null);
   const novoDocumento = useNovoDocumento(auth);
@@ -100,6 +111,10 @@ export function WordWorkspace({
     void carregarPainel(carroId, controller.signal);
     return () => controller.abort();
   }, [carregarPainel, carroId]);
+
+  useDadosAlterados(() => {
+    if (carroId) void carregarPainel(carroId);
+  });
 
   const carregarDocs = useCallback(
     async (id: string) => {
@@ -137,7 +152,8 @@ export function WordWorkspace({
 
   const checklist = useMemo(() => (painelAtual?.venda ? checklistDoPainel(painelAtual) : []), [painelAtual]);
   const docAberto = docId && docs ? docs.find((doc) => doc.id === docId) ?? null : null;
-  const docOpen = Boolean(docAberto && contexto);
+  const docOpen = Boolean(docAberto && contexto) && !template;
+  const editando = docOpen || template !== null;
 
   // Deep link para um documento que não existe mais: volta para a placa.
   useEffect(() => {
@@ -169,14 +185,18 @@ export function WordWorkspace({
     if (vendaId) void carregarDocs(vendaId);
   }
 
-  async function gerar(categoria: CategoriaDocumento) {
+  /** Baixa o documento da categoria: o já gerado ou, na primeira vez, um novo com o modelo certo. */
+  async function baixarCategoria(categoria: CategoriaDocumento) {
     if (!vendaId || !carroId) return;
+    const geradoId = checklist.find((item) => item.categoria.key === categoria)?.documentos[0]?.id;
+    const existente = docs?.find((doc) => doc.id === geradoId);
+    if (existente) return baixar(existente);
     try {
-      const doc = await novoDocumento.criarDaCategoria(vendaId, categoria, { temTroca: painelAtual ? vendaTemTroca(painelAtual) : false });
+      const doc = await novoDocumento.criarDaCategoria(vendaId, categoria);
       if (!doc) return;
       setDocs((prev) => [doc, ...(prev ?? [])]);
       void carregarPainel(carroId);
-      abrirDocumento(doc.id);
+      await baixar(doc);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Falha ao gerar o documento.");
     }
@@ -187,7 +207,7 @@ export function WordWorkspace({
     try {
       const relevancias = Object.fromEntries(checklist.map((item) => [item.categoria.key, item.relevancia]));
       const gerados = Object.fromEntries(checklist.map((item) => [item.categoria.key, item.documentos.length]));
-      const doc = await novoDocumento.escolherECriar(vendaId, relevancias, gerados, { temTroca: painelAtual ? vendaTemTroca(painelAtual) : false });
+      const doc = await novoDocumento.escolherECriar(vendaId, relevancias, gerados);
       if (!doc) return;
       setDocs((prev) => [doc, ...(prev ?? [])]);
       void carregarPainel(carroId);
@@ -215,18 +235,28 @@ export function WordWorkspace({
     }
   }
 
-  async function imprimir(doc: VendaDocumentoRow) {
+  async function baixar(doc: VendaDocumentoRow) {
     if (!contexto) return;
     try {
       await conferirEImprimir((doc.conteudo as JSONContent) ?? EMPTY_DOC, contexto, doc.titulo);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Falha ao imprimir o documento.");
+      setError(err instanceof Error ? err.message : "Falha ao baixar o documento.");
     }
   }
 
   const onSaved = useCallback(({ id, titulo, categoria }: { id: string; titulo: string; categoria: string | null }) => {
     setDocs((prev) => (prev ?? []).map((doc) => (doc.id === id ? { ...doc, titulo, categoria } : doc)));
   }, []);
+
+  function abrirTemplate(proximo: TemplateEmEdicao) {
+    setManagerOpen(false);
+    setTemplate(proximo);
+  }
+
+  function fecharTemplate() {
+    setTemplate(null);
+    setManagerOpen(true);
+  }
 
   const carregandoPlaca = Boolean(carroId && !painelAtual && !error);
   const templatesBtn = canManageTemplates ? (
@@ -237,22 +267,26 @@ export function WordWorkspace({
   ) : null;
 
   return (
-    <section className={styles.app} data-testid="word-app">
+    <section className={styles.app} data-editando={editando ? "true" : undefined} data-testid="word-app">
       <div className={styles.bar} data-testid="word-bar">
         <div className={styles.barHead}>
-          <button
-            type="button"
-            className={styles.iconBtn}
-            onClick={() => setNavOpen((open) => !open)}
-            aria-pressed={navOpen}
-            aria-label={navOpen ? "Esconder a lista de placas" : "Mostrar a lista de placas"}
-            title={navOpen ? "Esconder a lista de placas" : "Mostrar a lista de placas"}
-            data-testid="word-toggle-nav"
-          >
-            <Icon name="menu" size={18} />
-          </button>
+          {template ? null : (
+            <button
+              type="button"
+              className={styles.iconBtn}
+              onClick={() => setNavOpen((open) => !open)}
+              aria-pressed={navOpen}
+              aria-label={navOpen ? "Esconder a lista de placas" : "Mostrar a lista de placas"}
+              title={navOpen ? "Esconder a lista de placas" : "Mostrar a lista de placas"}
+              data-testid="word-toggle-nav"
+            >
+              <Icon name="menu" size={18} />
+            </button>
+          )}
 
-          {docOpen && painelAtual ? (
+          {template ? (
+            <div className={styles.barSlot} ref={setBarHeadEl} />
+          ) : docOpen && painelAtual ? (
             <>
               <button type="button" className={styles.iconBtn} onClick={voltarParaPlaca} aria-label="Voltar para a placa" title="Voltar para a placa">
                 <Icon name="arrowLeft" size={18} />
@@ -277,11 +311,11 @@ export function WordWorkspace({
             </>
           )}
         </div>
-        <div className={styles.ribbon} ref={setBarRibbonEl} hidden={!docOpen} data-testid="word-bar-ribbon" />
+        <div className={styles.ribbon} ref={setBarRibbonEl} hidden={!editando} data-testid="word-bar-ribbon" />
       </div>
 
       <div className={styles.under}>
-        <aside className={styles.nav} data-open={navOpen ? "true" : undefined} aria-label="Placas" data-testid="word-nav">
+        <aside className={styles.nav} data-open={navOpen ? "true" : undefined} hidden={template !== null} aria-label="Placas" data-testid="word-nav">
           {navOpen ? (
             <>
               <div className={styles.navHead}>
@@ -334,7 +368,16 @@ export function WordWorkspace({
               ) : null}
             </p>
           ) : null}
-          {docOpen && docAberto && contexto ? (
+          {template ? (
+            <TemplateEditor
+              auth={auth}
+              template={template}
+              barHeadEl={barHeadEl}
+              barRibbonEl={barRibbonEl}
+              onVoltar={fecharTemplate}
+              onSalvo={fecharTemplate}
+            />
+          ) : docOpen && docAberto && contexto ? (
             <WordEditor
               key={docAberto.id}
               auth={auth}
@@ -354,10 +397,10 @@ export function WordWorkspace({
               documentos={docs}
               contexto={contexto}
               criando={novoDocumento.criando}
-              onGerar={(categoria) => void gerar(categoria)}
+              onBaixarCategoria={(categoria) => void baixarCategoria(categoria)}
               onNovo={() => void novo()}
               onAbrir={abrirDocumento}
-              onImprimir={(doc) => void imprimir(doc)}
+              onBaixar={(doc) => void baixar(doc)}
               onExcluir={(doc) => void excluir(doc)}
             />
           ) : carregandoPlaca ? (
@@ -377,7 +420,7 @@ export function WordWorkspace({
       </div>
 
       {novoDocumento.dialogos}
-      {managerOpen ? <TemplateManager auth={auth} onClose={() => setManagerOpen(false)} /> : null}
+      {managerOpen ? <TemplateManager auth={auth} onClose={() => setManagerOpen(false)} onEditar={abrirTemplate} /> : null}
     </section>
   );
 }

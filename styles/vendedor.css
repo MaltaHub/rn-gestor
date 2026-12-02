@@ -123,16 +123,6 @@
   background: #fff;
   box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
 }
-.word-desc-input {
-  flex: 1 1 240px;
-  min-width: 0;
-  height: 36px;
-  padding: 0 11px;
-  border: 1px solid #d0d5dd;
-  border-radius: 8px;
-  font: inherit;
-  font-size: 0.88rem;
-}
 .word-categoria-select {
   max-width: min(220px, 100%);
 }
@@ -931,44 +921,6 @@
   letter-spacing: 0.05em;
   text-transform: uppercase;
 }
-.word-tpl-edit {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  min-height: 0;
-}
-.word-tpl-form {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-.word-tpl-sim {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-  padding: 8px 10px;
-  border: 1px solid #e3e8ef;
-  border-radius: 10px;
-  background: #f9fafb;
-}
-.word-tpl-sim-label {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  color: #344054;
-  font-size: 0.84rem;
-  font-weight: 600;
-}
-.word-tpl-edit .word-editor-body {
-  max-height: 62dvh;
-  overflow: auto;
-}
-.word-tpl-edit .word-vars {
-  max-height: 60dvh;
-}
-
 @media (max-width: 900px) {
   .word-editor-body {
     flex-direction: column;

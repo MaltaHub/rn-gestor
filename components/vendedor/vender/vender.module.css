@@ -225,6 +225,9 @@
 }
 
 .linkBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   padding: 4px 8px;
   border: 0;
   border-radius: 6px;

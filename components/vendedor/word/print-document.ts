@@ -4,6 +4,7 @@ import { DOMSerializer, Node as PMNode, type Schema } from "@tiptap/pm/model";
 import { escapeHtml } from "@/components/ui-grid/value-format";
 import { buildExtensions, normalizeDoc, resolveDoc, type ResolveOptions } from "@/components/vendedor/word/tiptap-config";
 import { docTypographyCss } from "@/components/vendedor/word/doc-styles";
+import { paginarParaImpressao } from "@/components/vendedor/word/paginas-impressao";
 import type { VendaDocContext } from "@/lib/domain/venda-documentos/variables";
 
 /**
@@ -80,18 +81,59 @@ function buildPrintCss(marginMm: number): string {
   .word-page-break { break-before: page; page-break-before: always; height: ${marginMm}mm; }
   .word-img-wrap { display: inline-block; }
   .word-img-handle { display: none; }
+  /* Duas folhas ou mais (paginas-impressao.ts): cada folha com a sua margem e o rodape. */
+  .word-print.is-paginado { padding: 0; }
+  .word-print-page {
+    position: relative;
+    box-sizing: border-box;
+    width: 210mm;
+    min-height: calc(297mm - 1px);
+    padding: ${marginMm}mm;
+    break-after: page;
+    page-break-after: always;
+  }
+  .word-print-page:last-child { break-after: auto; page-break-after: auto; }
+  .word-print .word-print-footer {
+    position: absolute;
+    left: ${marginMm}mm;
+    right: ${marginMm}mm;
+    bottom: ${Math.max(3, (marginMm - 6) / 2)}mm;
+    display: flex;
+    justify-content: space-between;
+    gap: 8mm;
+    padding-top: 1mm;
+    border-top: 0.5pt solid #999;
+    font: 8pt/1.2 Arial, sans-serif;
+    color: #444;
+  }
+  .word-print-footer span:last-child { white-space: nowrap; }
   @media print { .no-print { display: none !important; } }
 `;
 }
 
+/** Sem janela (pop-up bloqueado, app instalado): imprime por um quadro invisivel na propria pagina. */
+function janelaEmQuadro(): Window | null {
+  const quadro = document.createElement("iframe");
+  quadro.setAttribute("aria-hidden", "true");
+  quadro.style.cssText = "position:fixed;left:-10000px;top:0;width:210mm;height:297mm;border:0";
+  document.body.appendChild(quadro);
+  const win = quadro.contentWindow;
+  if (!win) {
+    quadro.remove();
+    return null;
+  }
+  win.addEventListener("afterprint", () => window.setTimeout(() => quadro.remove(), 500));
+  return win;
+}
+
 /**
- * Abre uma janela com o documento renderizado e dispara o dialogo de impressao.
- * O usuario escolhe "Salvar como PDF" no proprio navegador (padrao do app, que
- * nao usa lib de PDF — ver components/ui-grid/print-job.ts). Chame a partir de
- * um clique (o navegador só libera a janela com interação recente).
+ * Monta o documento numa janela e abre a tela do navegador para salvar em PDF ou
+ * imprimir (padrao do app, que nao usa lib de PDF — ver components/ui-grid/print-job.ts).
+ * O titulo e o nome do arquivo; com duas folhas ou mais ele tambem vai no rodape, com a
+ * pagina. Chame a partir de um clique (o navegador só libera a janela com interação recente).
  */
 export function printDocument(bodyHTML: string, title: string, marginMm = 18): void {
-  const win = window.open("", "_blank", "width=900,height=1200");
+  const win = window.open("", "_blank", "width=900,height=1200") ?? janelaEmQuadro();
   if (!win) {
     void alertDialog({ title: "Não foi possível abrir a impressão", message: "Verifique se o navegador está bloqueando pop-ups para este site e tente de novo." });
     return;
@@ -113,6 +155,7 @@ export function printDocument(bodyHTML: string, title: string, marginMm = 18): v
     if (printed) return;
     printed = true;
     try {
+      paginarParaImpressao(win.document, title, marginMm);
       win.print();
     } catch {
       /* janela fechada pelo usuario */

@@ -22,6 +22,7 @@ export const CONDICOES: CondicaoInfo[] = [
   { key: "tem_entrada", label: "Tem entrada", grupo: "Pagamento", avaliar: (c) => entradasValidas(c).length > 0 },
   { key: "sem_entrada", label: "Sem entrada", grupo: "Pagamento", avaliar: (c) => entradasValidas(c).length === 0 },
   { key: "tem_troca", label: "Tem veículo na troca", grupo: "Pagamento", avaliar: (c) => temTroca(c) },
+  { key: "sem_troca", label: "Sem veículo na troca", grupo: "Pagamento", avaliar: (c) => !temTroca(c) },
   { key: "financiamento", label: "Financiamento", grupo: "Pagamento", avaliar: (c) => c.formaPagamento === "financiamento" },
   { key: "a_vista", label: "À vista (PIX)", grupo: "Pagamento", avaliar: (c) => c.formaPagamento === "a_vista_pix" },
   { key: "cartao", label: "Cartão de crédito", grupo: "Pagamento", avaliar: (c) => c.formaPagamento === "cartao_credito" },
@@ -44,6 +45,12 @@ export const CONDICOES: CondicaoInfo[] = [
     label: "Transferência pela loja",
     grupo: "Transferência",
     avaliar: (c) => c.tipoTransferencia === "loja"
+  },
+  {
+    key: "transfere_veiculo_vendido",
+    label: "Loja transfere o vendido (ou não há troca)",
+    grupo: "Transferência",
+    avaliar: (c) => c.tipoTransferencia === "loja" || !temTroca(c)
   },
   {
     key: "transferencia_financiamento",

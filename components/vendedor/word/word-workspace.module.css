@@ -11,6 +11,42 @@
   background: #eef1f5;
 }
 
+/* Editando (documento ou template), o papel é o que importa: cobre a tarja e as abas do
+   /vendedor. Abaixo dos diálogos. */
+.app[data-editando] {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  height: auto;
+  padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+}
+
+/* O ribbon cabe numa linha só: no que não couber, rola de lado. */
+.app[data-editando] .ribbon :global(.word-toolbar) {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  padding: 4px 10px;
+}
+
+.app[data-editando] .ribbon :global(.word-toolbar) > * {
+  flex-shrink: 0;
+}
+
+.app[data-editando] .stage :global(.word-canvas) {
+  padding-top: 12px;
+}
+
+.app[data-editando] .stage :global(.word-vars) {
+  max-height: calc(100dvh - 124px);
+  margin-top: 12px;
+}
+
+.app[data-editando] .barHead {
+  min-height: 44px;
+  padding: 4px 10px;
+}
+
 /* ------------------------------------------------------------------ barra */
 .bar {
   flex: none;
@@ -52,6 +88,16 @@
 
 .spacer {
   flex: 1;
+}
+
+.tag {
+  flex: none;
+  padding: 3px 9px;
+  border-radius: 6px;
+  background: #eef3ff;
+  color: #1d4ed8;
+  font-size: 0.78rem;
+  font-weight: 650;
 }
 
 .placa {
@@ -155,6 +201,10 @@
 
 .nav[data-open] {
   width: 320px;
+}
+
+.nav[hidden] {
+  display: none;
 }
 
 .navHead {
@@ -487,6 +537,10 @@
 @media (max-width: 640px) {
   .barSlot {
     flex: 1 1 100%;
+  }
+
+  .tag {
+    display: none;
   }
 }
 

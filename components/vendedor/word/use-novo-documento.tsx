@@ -6,7 +6,7 @@ import type { RequestAuth } from "@/components/ui-grid/types";
 import { createDocumento, fetchTemplates } from "@/components/vendedor/word/api";
 import { escolhaAutomatica, opcoesDaCategoria, type OpcaoModelo } from "@/components/vendedor/word/opcoes-modelo";
 import { CATEGORIAS, categoriaLabel, type CategoriaDocumento, type Relevancia } from "@/lib/domain/venda-documentos/categorias";
-import type { DocumentoTemplateRow, VendaDocumentoRow } from "@/lib/domain/db";
+import type { VendaDocumentoRow } from "@/lib/domain/db";
 
 type Pedido =
   | { etapa: "categoria"; titulo: string; opcoes: ChoiceOption[]; resolve: (key: string | null) => void }
@@ -19,9 +19,9 @@ const RELEVANCIA_LABEL: Record<Relevancia, string> = {
 };
 
 /**
- * "Novo documento" em um clique: o vendedor escolhe só a CATEGORIA; se a
- * categoria tiver mais de um template, escolhe qual. Devolve o documento
- * criado (o chamador abre no editor). Renderize `dialogos` uma vez.
+ * Documentos da venda. `criarDaCategoria` usa o modelo certo SEM perguntar (é o que "Baixar"
+ * e "Gerar" chamam); `escolherECriar` é o "Novo documento": pergunta a CATEGORIA e, se ela
+ * tiver mais de um template, qual. Devolvem o documento criado. Renderize `dialogos` uma vez.
  */
 export function useNovoDocumento(auth: RequestAuth) {
   const [pedido, setPedido] = useState<Pedido | null>(null);
@@ -43,31 +43,15 @@ export function useNovoDocumento(auth: RequestAuth) {
     atual?.resolve(key);
   }, []);
 
-  const criarDaCategoria = useCallback(
-    async (vendaId: string, categoria: CategoriaDocumento, venda: { temTroca?: boolean } = {}): Promise<VendaDocumentoRow | null> => {
-      const templates = await fetchTemplates(auth).catch(() => [] as DocumentoTemplateRow[]);
-      const opcoes = opcoesDaCategoria(categoria, templates, Boolean(venda.temTroca));
-      let escolhida: OpcaoModelo | null = escolhaAutomatica(opcoes);
-      if (!escolhida && opcoes.length > 1) {
-        const key = await perguntar({
-          etapa: "modelo",
-          titulo: `Qual ${categoriaLabel(categoria)}?`,
-          opcoes: opcoes.map((opcao) => ({
-            key: opcao.key,
-            label: opcao.titulo,
-            description: opcao.descricao ?? undefined,
-            aside: opcao.recomendado ? "Recomendado" : opcao.origem === "sistema" ? "Sistema" : "Loja",
-            testId: `novo-doc-modelo-${opcao.key}`
-          }))
-        });
-        escolhida = opcoes.find((opcao) => opcao.key === key) ?? null;
-      }
-      if (!escolhida) return null;
+  const criar = useCallback(
+    async (vendaId: string, categoria: CategoriaDocumento, escolher: (opcoes: OpcaoModelo[]) => Promise<OpcaoModelo | null>) => {
       setCriando(categoria);
       try {
+        const escolhida = await escolher(opcoesDaCategoria(categoria, await fetchTemplates(auth)));
+        if (!escolhida) return null;
         return await createDocumento(auth, {
           venda_id: vendaId,
-          titulo: categoria === "outro" ? escolhida.titulo : escolhida.origem === "sistema" ? escolhida.titulo : categoriaLabel(categoria),
+          titulo: categoria === "outro" ? escolhida.titulo : categoriaLabel(categoria),
           conteudo: escolhida.conteudo,
           categoria,
           template_id: escolhida.templateId
@@ -76,7 +60,14 @@ export function useNovoDocumento(auth: RequestAuth) {
         setCriando(null);
       }
     },
-    [auth, perguntar]
+    [auth]
+  );
+
+  /** Cria com o modelo certo para a venda, sem perguntar nada. */
+  const criarDaCategoria = useCallback(
+    (vendaId: string, categoria: CategoriaDocumento): Promise<VendaDocumentoRow | null> =>
+      criar(vendaId, categoria, async (opcoes) => escolhaAutomatica(opcoes)),
+    [criar]
   );
 
   /** Pergunta a categoria (com o que é esperado nesta venda) e cria o documento. */
@@ -84,8 +75,7 @@ export function useNovoDocumento(auth: RequestAuth) {
     async (
       vendaId: string,
       relevancias?: Partial<Record<CategoriaDocumento, Relevancia | null>>,
-      jaGerados?: Partial<Record<CategoriaDocumento, number>>,
-      venda: { temTroca?: boolean } = {}
+      jaGerados?: Partial<Record<CategoriaDocumento, number>>
     ) => {
       const key = await perguntar({
         etapa: "categoria",
@@ -103,9 +93,25 @@ export function useNovoDocumento(auth: RequestAuth) {
         })
       });
       if (!key) return null;
-      return criarDaCategoria(vendaId, key as CategoriaDocumento, venda);
+      const categoria = key as CategoriaDocumento;
+      return criar(vendaId, categoria, async (opcoes) => {
+        if (opcoes.length === 1) return opcoes[0];
+        const automatica = escolhaAutomatica(opcoes);
+        const modeloKey = await perguntar({
+          etapa: "modelo",
+          titulo: `Qual ${categoriaLabel(categoria)}?`,
+          opcoes: opcoes.map((opcao) => ({
+            key: opcao.key,
+            label: opcao.titulo,
+            description: opcao.descricao ?? undefined,
+            aside: opcao === automatica ? "Automático" : opcao.origem === "sistema" ? "Sistema" : "Loja",
+            testId: `novo-doc-modelo-${opcao.key}`
+          }))
+        });
+        return opcoes.find((opcao) => opcao.key === modeloKey) ?? null;
+      });
     },
-    [criarDaCategoria, perguntar]
+    [criar, perguntar]
   );
 
   const dialogos: ReactNode = pedido ? (

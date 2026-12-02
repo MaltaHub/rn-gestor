@@ -1,34 +1,19 @@
 import { NextRequest } from "next/server";
 import { executeAuthorizedApi } from "@/lib/api/execute";
 import { apiOk } from "@/lib/api/response";
-import { ApiHttpError } from "@/lib/api/errors";
+import { confirmarPendenciaAnuncio } from "@/lib/domain/anuncios/pendencias";
 
+/** Confirmar a pendência do anúncio. Na de preço, o valor gravado passa a ser o de tabela. */
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   return executeAuthorizedApi(req, "VENDEDOR", async ({ actor, requestId, supabase }) => {
     const { id } = await params;
-    const body = (await req.json().catch(() => ({}))) as { code?: string } | null;
-    const code = (body?.code ?? "ATUALIZAR_ANUNCIO").toString();
-
-    const { data: anuncio, error: readError } = await supabase.from("anuncios").select("*").eq("id", id).maybeSingle();
-    if (readError) throw new ApiHttpError(400, "ANUNCIO_READ_FAILED", "Falha ao carregar anuncio.", readError);
-    if (!anuncio) throw new ApiHttpError(404, "NOT_FOUND", "Anuncio nao encontrado.");
-
-    const { error: upsertError } = await supabase
-      .from("anuncios_insight_verifications")
-      .upsert(
-        {
-          anuncio_id: id,
-          insight_code: code,
-          verified_by: actor.userId,
-          verified_at: new Date().toISOString()
-        },
-        { onConflict: "anuncio_id,insight_code" }
-      );
-
-    if (upsertError) {
-      throw new ApiHttpError(400, "INSIGHT_VERIFY_FAILED", "Falha ao registrar verificacao de insight.", upsertError);
-    }
-
-    return apiOk({ verified: true, id, code }, { request_id: requestId });
+    const body = (await req.json().catch(() => null)) as { code?: unknown } | null;
+    const resultado = await confirmarPendenciaAnuncio({
+      supabase,
+      actor,
+      anuncioId: id,
+      code: body?.code ?? "ATUALIZAR_ANUNCIO"
+    });
+    return apiOk(resultado, { request_id: requestId });
   });
 }

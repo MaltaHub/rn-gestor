@@ -170,6 +170,8 @@ test("zoom: − / +, Ctrl+roda e voltar a ajustar à largura", async ({ page }) 
   await expect.poll(escala).toBeGreaterThan(0.9);
 
   await page.getByRole("button", { name: "Ajustar à largura" }).click();
+  await expect.poll(escala).toBeGreaterThanOrEqual(inicial);
+  await page.getByLabel("Zoom do papel").selectOption("auto");
   await expect.poll(escala).toBe(inicial);
 });
 

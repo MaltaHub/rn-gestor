@@ -18,6 +18,7 @@ import {
   ZOOM_MIN,
   ZOOM_PADRAO,
   degrau,
+  escalaAutomatica,
   escalaQueCabe,
   lerZoomSalvo,
   rotuloZoom,
@@ -98,7 +99,7 @@ export function WordSurface({
     try {
       setZoomEstado(lerZoomSalvo(window.localStorage.getItem(ZOOM_KEY)));
     } catch {
-      // Sem storage: começa ajustado à largura.
+      // Sem storage: começa no automático.
     }
   }, []);
 
@@ -137,7 +138,7 @@ export function WordSurface({
     return new Map(VARIAVEIS_DISPONIVEIS.map((variavel) => [variavel.token, resolveToken(contexto, variavel.token)]));
   }, [contexto]);
 
-  // Espaço visível para o papel: base dos modos "largura" e "página inteira".
+  // Espaço visível para o papel: base dos modos que se ajustam à tela.
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas || typeof ResizeObserver === "undefined") return;
@@ -170,7 +171,9 @@ export function WordSurface({
 
   const zoomLargura = escalaQueCabe(espaco, FOLHA, "largura");
   const zoomPagina = escalaQueCabe(espaco, FOLHA, "pagina");
-  const zoom = zoomEstado.modo === "largura" ? zoomLargura : zoomEstado.modo === "pagina" ? zoomPagina : zoomEstado.valor;
+  const zoomAuto = escalaAutomatica(espaco, FOLHA);
+  const zoomDoModo = { auto: zoomAuto, largura: zoomLargura, pagina: zoomPagina, livre: zoomEstado.valor };
+  const zoom = zoomDoModo[zoomEstado.modo];
   const zoomRef = useRef(zoom);
   zoomRef.current = zoom;
 
@@ -270,7 +273,7 @@ export function WordSurface({
               </div>
             </div>
           </div>
-          <ZoomBar zoom={zoom} estado={zoomEstado} zoomLargura={zoomLargura} zoomPagina={zoomPagina} paginas={pages} onZoom={mudarZoom} />
+          <ZoomBar zoom={zoom} estado={zoomEstado} zoomAuto={zoomAuto} zoomLargura={zoomLargura} zoomPagina={zoomPagina} paginas={pages} onZoom={mudarZoom} />
         </div>
         {painelAberto ? (
           <aside className="word-vars" aria-label="Variáveis disponíveis">
@@ -328,6 +331,7 @@ export function WordSurface({
 function ZoomBar({
   zoom,
   estado,
+  zoomAuto,
   zoomLargura,
   zoomPagina,
   paginas,
@@ -335,6 +339,7 @@ function ZoomBar({
 }: {
   zoom: number;
   estado: ZoomEstado;
+  zoomAuto: number;
   zoomLargura: number;
   zoomPagina: number;
   paginas: number;
@@ -365,13 +370,14 @@ function ZoomBar({
         value={valorSelect}
         onChange={(event) => {
           const value = event.target.value;
-          if (value === "largura" || value === "pagina") onZoom({ modo: value, valor: 1 });
+          if (value === "auto" || value === "largura" || value === "pagina") onZoom({ modo: value, valor: 1 });
           else onZoom({ modo: "livre", valor: Number(value.slice(2)) });
         }}
         aria-label="Zoom do papel"
         title="Zoom do papel"
         data-testid="word-zoom-valor"
       >
+        <option value="auto">{`Automático · ${rotuloZoom(zoomAuto)}`}</option>
         <option value="largura">{`Largura · ${rotuloZoom(zoomLargura)}`}</option>
         <option value="pagina">{`Página inteira · ${rotuloZoom(zoomPagina)}`}</option>
         {livreForaDosAtalhos ? <option value={`v:${estado.valor}`}>{rotuloZoom(estado.valor)}</option> : null}

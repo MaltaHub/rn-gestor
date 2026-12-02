@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { RequestAuth } from "@/components/ui-grid/types";
 import { fetchVeiculosVendedor } from "@/components/vendedor/api";
+import { useDadosAlterados } from "@/components/vendedor/dados-alterados";
 import type { ContagemSituacoes, ListaVeiculosVendedor, OrdemLista, SituacaoFiltro, VeiculoVendedorItem } from "@/lib/domain/vendedor/types";
 
 /**
@@ -101,6 +102,8 @@ export function useVeiculosVendedor(
     cache.clear();
     void load(1, true);
   }, [load]);
+
+  useDadosAlterados(reload);
 
   return { itens, total, contagens, loading, error, hasMore, loadMore, reload, buscando: debouncedQ.length > 0 };
 }

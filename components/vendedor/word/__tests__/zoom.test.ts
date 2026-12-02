@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ZOOM_MAX, ZOOM_MIN, degrau, escalaQueCabe, lerZoomSalvo, rotuloZoom, zoomPelaRoda } from "@/components/vendedor/word/zoom";
+import { ZOOM_MAX, ZOOM_MIN, degrau, escalaAutomatica, escalaQueCabe, lerZoomSalvo, rotuloZoom, zoomPelaRoda } from "@/components/vendedor/word/zoom";
 
 const FOLHA = { largura: 794, altura: 1123 };
 
@@ -29,11 +29,19 @@ describe("zoom do papel (Word)", () => {
     expect(escalaQueCabe({ largura: 1200, altura: 561.5 }, FOLHA, "pagina")).toBe(0.5);
   });
 
-  it("o que ficou salvo volta; lixo volta ao padrão (ajustar à largura)", () => {
+  it("automático: no notebook mostra 60% da folha; nunca passa da largura nem encolhe demais", () => {
+    const notebook = escalaAutomatica({ largura: 1050, altura: 600 }, FOLHA);
+    expect(600 / (FOLHA.altura * notebook)).toBeGreaterThanOrEqual(0.599);
+    expect(escalaAutomatica({ largura: 1050, altura: 300 }, FOLHA)).toBe(0.75);
+    expect(escalaAutomatica({ largura: 3000, altura: 3000 }, FOLHA)).toBe(1.1);
+    expect(escalaAutomatica({ largura: 397, altura: 2000 }, FOLHA)).toBe(0.5);
+  });
+
+  it("o que ficou salvo volta; lixo volta ao padrão (automático)", () => {
     expect(lerZoomSalvo(JSON.stringify({ modo: "livre", valor: 1.5 }))).toEqual({ modo: "livre", valor: 1.5 });
     expect(lerZoomSalvo(JSON.stringify({ modo: "pagina" }))).toEqual({ modo: "pagina", valor: 1 });
-    expect(lerZoomSalvo("{quebrado")).toEqual({ modo: "largura", valor: 1 });
-    expect(lerZoomSalvo(null)).toEqual({ modo: "largura", valor: 1 });
+    expect(lerZoomSalvo("{quebrado")).toEqual({ modo: "auto", valor: 1 });
+    expect(lerZoomSalvo(null)).toEqual({ modo: "auto", valor: 1 });
     expect(rotuloZoom(0.87)).toBe("87%");
   });
 });
