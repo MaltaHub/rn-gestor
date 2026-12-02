@@ -184,7 +184,7 @@ function writeError(error: { code?: string; message?: string }, code: string, me
  * Empilha um registro (explicado na observacao) ou "Guardado"/"No envelope". ADM: quem
  * registrou e hora retroativa. Repetir "guardado" nao gera linha nova.
  */
-export async function registrarPosse(supabase: Supabase, actor: ActorContext, input: RegistrarPosseInput) {
+export async function registrarPosse(supabase: Supabase, actor: ActorContext, input: RegistrarPosseInput, origem?: string) {
   if (input.usuario_auth_user_id !== undefined || input.retirado_em != null) {
     requireRole(actor, "ADMINISTRADOR");
   }
@@ -221,11 +221,8 @@ export async function registrarPosse(supabase: Supabase, actor: ActorContext, in
   };
   if (input.retirado_em) insertPayload.retirado_em = input.retirado_em;
 
-  describeAudit(
-    input.posse === "no_envelope"
-      ? `${ENVELOPE_ITEM_LABEL[input.item]}: ${guardadoLabel(input.item).toLowerCase()}`
-      : `${ENVELOPE_ITEM_LABEL[input.item]}: registro`
-  );
+  const feito = input.posse === "no_envelope" ? guardadoLabel(input.item).toLowerCase() : "registro";
+  describeAudit(`${ENVELOPE_ITEM_LABEL[input.item]}: ${feito}${origem ? ` ${origem}` : ""}`);
   const { data, error } = await supabase.from("controle_envelopes").insert(insertPayload).select(SELECT_COLUMNS).single();
   if (error) writeError(error, "ENVELOPE_POSSE_FAILED", "Falha ao registrar.");
 

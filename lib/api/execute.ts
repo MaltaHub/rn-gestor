@@ -4,6 +4,7 @@ import type { ActorContext, SupportedRole } from "@/lib/api/auth";
 import { getActorContext, requireRole } from "@/lib/api/auth";
 import { runWithAuditContext, setAuditActor } from "@/lib/api/audit-context";
 import { ApiHttpError } from "@/lib/api/errors";
+import { registrarMetrica } from "@/lib/api/metricas";
 import { apiError } from "@/lib/api/response";
 import { getRequestId } from "@/lib/api/request";
 import { getSupabaseAdmin } from "@/lib/api/supabase-admin";
@@ -24,11 +25,15 @@ type AuthenticatedHandler<T> = (ctx: AuthenticatedApiContext) => Promise<T>;
 
 export async function executeApi<T>(req: NextRequest, handler: Handler<T>) {
   const requestId = getRequestId(req);
-  return runWithAuditContext(requestId, () => runApi(req, requestId, handler));
+  return runWithAuditContext(requestId, async () => {
+    const inicio = performance.now();
+    const resposta = await runApi(req, requestId, handler);
+    registrarMetrica(req, resposta instanceof Response ? resposta.status : 200, performance.now() - inicio);
+    return resposta;
+  });
 }
 
 async function runApi<T>(req: NextRequest, requestId: string, handler: Handler<T>) {
-
   try {
     const supabase = getSupabaseAdmin();
     return await handler({ req, requestId, supabase });

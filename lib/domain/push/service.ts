@@ -104,13 +104,13 @@ export async function listarAparelhos(supabase: DomainSupabase, usuarioId: strin
 export type ResultadoEnvio = { aparelhos: number; enviados: number; removidos: number; falhas: number };
 
 /**
- * Manda a mensagem para os aparelhos inscritos de usuários aprovados — todos, ou só
- * os de `opts.usuarioId` (botão "Enviar teste" do Perfil).
+ * Manda a mensagem para os aparelhos inscritos de usuários aprovados — todos, só os de
+ * `opts.usuarioId` (botão "Enviar teste" do Perfil) ou só os de um cargo (`opts.cargo`).
  */
 export async function enviarParaVendedores(
   supabase: DomainSupabase,
   mensagem: PushMensagem,
-  opts: { usuarioId?: string } = {}
+  opts: { usuarioId?: string; cargo?: "ADMINISTRADOR" } = {}
 ): Promise<ResultadoEnvio> {
   prepararVapid();
   let query = supabase
@@ -118,6 +118,7 @@ export async function enviarParaVendedores(
     .select("id, endpoint, p256dh, auth, usuarios_acesso!inner(status)")
     .eq("usuarios_acesso.status", "APROVADO");
   if (opts.usuarioId) query = query.eq("usuario_id", opts.usuarioId);
+  if (opts.cargo) query = query.eq("usuarios_acesso.cargo", opts.cargo);
   const { data, error } = await query;
   if (error) {
     console.error("[PUSH_TARGETS_FAILED]", { error });

@@ -43,7 +43,7 @@ const propostaPendencia = {
 
 type Registro = { perguntas: Array<Record<string, unknown>>; confirmados: Array<{ acao: { tipo: string; alvo?: string } }> };
 
-async function abrir(page: Page, role: DevRole): Promise<Registro> {
+async function abrir(page: Page, role: DevRole, opcoes: { reter?: boolean } = {}): Promise<Registro> {
   const registro: Registro = { perguntas: [], confirmados: [] };
   await page.route("**/api/v1/**", async (route: Route) => {
     const url = new URL(route.request().url());
@@ -79,6 +79,7 @@ async function abrir(page: Page, role: DevRole): Promise<Registro> {
     if (url.pathname === "/api/v1/vendedor/assistente/confirmar") {
       const body = route.request().postDataJSON() as Registro["confirmados"][number];
       registro.confirmados.push(body);
+      if (opcoes.reter) return json({ texto: "Enviado ao administrador para aprovação: preço muda mais de R$ 5.000. Nada foi alterado ainda.", proximo: null });
       return json(
         body.acao.tipo === "preco"
           ? { texto: "Pronto: ABC1D23 com R$ 40.990,00 (tabela).", proximo: propostaPendencia }
@@ -117,6 +118,18 @@ test("preço por texto: pergunta tabela × anúncio, mostra de → para e só gr
   await page.getByRole("button", { name: "Sim, já troquei" }).click();
   await expect.poll(() => registro.confirmados.map((item) => item.acao.tipo)).toEqual(["preco", "pendencia_preco"]);
   await expect(page.getByTestId("assistente-painel")).toContainText("o anúncio agora está com");
+  await expect(page.getByTestId("assistente-confirmar")).toHaveCount(0);
+});
+
+test("pedido retido: a resposta diz que foi ao administrador e não sobra nada para confirmar", async ({ page }) => {
+  const registro = await abrir(page, "SECRETARIO", { reter: true });
+  await page.getByTestId("assistente-texto").fill(pedido.texto);
+  await page.getByTestId("assistente-enviar").click();
+  await page.getByTestId("assistente-opcao").filter({ hasText: "Só a tabela" }).click();
+  await page.getByTestId("assistente-confirmar").click();
+  await expect.poll(() => registro.confirmados.length).toBe(1);
+  await expect(page.getByTestId("assistente-painel")).toContainText("Enviado ao administrador");
+  await expect(page.getByTestId("assistente-painel")).toContainText("Nada foi alterado ainda");
   await expect(page.getByTestId("assistente-confirmar")).toHaveCount(0);
 });
 

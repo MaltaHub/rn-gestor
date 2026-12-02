@@ -44,7 +44,7 @@ self.addEventListener("push", (event) => {
       tag: data.tag || undefined,
       renotify: Boolean(data.tag),
       lang: "pt-BR",
-      data: { url: typeof data.url === "string" && data.url.startsWith("/vendedor") ? data.url : "/vendedor" }
+      data: { url: typeof data.url === "string" && /^\/(vendedor|admin\/painel)(\/|\?|$)/.test(data.url) ? data.url : "/vendedor" }
     })
   );
 });

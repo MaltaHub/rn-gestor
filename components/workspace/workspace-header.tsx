@@ -42,6 +42,7 @@ export function WorkspaceHeader({ actor, title, actions }: WorkspaceHeaderProps)
       : []),
     ...(actor.role === "ADMINISTRADOR"
       ? [
+          { href: "/admin/painel", label: "Painel" },
           { href: "/admin/usuarios", label: "Usuários" },
           { href: "/admin/backup", label: "Backup" }
         ]

@@ -1,5 +1,5 @@
 import { hasRequiredRole, type AppRole } from "@/lib/domain/access";
-import type { LinhaProposta, Pedido, PendenciasAssistente, PropostaAssistente, RespostaAssistente } from "@/lib/domain/assistente/tipos";
+import type { AcaoAssistente, LinhaProposta, Pedido, PendenciasAssistente, PropostaAssistente, RespostaAssistente } from "@/lib/domain/assistente/tipos";
 import { encontrarVeiculos, resumoVeiculo, temDescricao, type VeiculoAssistente } from "@/lib/domain/assistente/veiculos";
 import { ENVELOPE_ITEM_LABEL } from "@/lib/domain/controle-envelopes/service";
 import { guardadoLabel } from "@/lib/domain/controle-envelopes/rotulos";
@@ -68,6 +68,21 @@ function avisoDeVariacao(rotulo: string, de: number | null, para: number): strin
 }
 
 /** Preço: a loja tem o de tabela e o do anúncio. Sem dizer qual, o assistente PERGUNTA. */
+type MudancaPreco = { tabela: "carros" | "anuncios"; id: string; de: number | null; para: number };
+
+/** Preços que a ação muda, com o valor atual. Vazio = a ação não mexe em preço. */
+export function mudancasDePreco(acao: AcaoAssistente, veiculo: VeiculoAssistente): MudancaPreco[] {
+  if (acao.tipo !== "preco" && acao.tipo !== "pendencia_preco") return [];
+  const para = acao.tipo === "preco" ? acao.para : veiculo.preco;
+  if (para == null) return [];
+  const mudancas: MudancaPreco[] = [];
+  if (acao.tipo === "preco" && acao.alvo !== "anuncio") mudancas.push({ tabela: "carros", id: veiculo.id, de: veiculo.preco, para });
+  if (veiculo.anuncio && (acao.tipo === "pendencia_preco" || acao.alvo !== "tabela")) {
+    mudancas.push({ tabela: "anuncios", id: veiculo.anuncio.id, de: veiculo.anuncio.valor, para });
+  }
+  return mudancas;
+}
+
 function proporPreco(pedido: Pedido, veiculo: VeiculoAssistente): RespostaAssistente {
   const para = pedido.valor;
   if (typeof para !== "number") return mensagem("Qual o valor final? Ex.: “para 40.990”.");

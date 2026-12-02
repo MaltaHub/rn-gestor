@@ -361,6 +361,57 @@ export type Database = {
           },
         ]
       }
+      assistente_revisoes: {
+        Row: {
+          criado_em: string
+          decidido_em: string | null
+          decidido_por: string | null
+          id: string
+          motivos: string[]
+          proposta: Json | null
+          situacao: string
+          texto: string
+          usuario_id: string | null
+        }
+        Insert: {
+          criado_em?: string
+          decidido_em?: string | null
+          decidido_por?: string | null
+          id?: string
+          motivos: string[]
+          proposta?: Json | null
+          situacao?: string
+          texto: string
+          usuario_id?: string | null
+        }
+        Update: {
+          criado_em?: string
+          decidido_em?: string | null
+          decidido_por?: string | null
+          id?: string
+          motivos?: string[]
+          proposta?: Json | null
+          situacao?: string
+          texto?: string
+          usuario_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "assistente_revisoes_decidido_por_fkey"
+            columns: ["decidido_por"]
+            isOneToOne: false
+            referencedRelation: "usuarios_acesso"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "assistente_revisoes_usuario_id_fkey"
+            columns: ["usuario_id"]
+            isOneToOne: false
+            referencedRelation: "usuarios_acesso"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       caracteristicas_tecnicas: {
         Row: {
           caracteristica: string
@@ -783,7 +834,7 @@ export type Database = {
           created_at?: string
           envelope?: string | null
           envelope_domain?: string
-          envelope_ordem?: number | null
+          envelope_ordem?: never
           estado_transferencia?: string | null
           estado_transferencia_domain?: string
           observacao?: string | null
@@ -801,7 +852,7 @@ export type Database = {
           created_at?: string
           envelope?: string | null
           envelope_domain?: string
-          envelope_ordem?: number | null
+          envelope_ordem?: never
           estado_transferencia?: string | null
           estado_transferencia_domain?: string
           observacao?: string | null
@@ -1083,6 +1134,53 @@ export type Database = {
             columns: ["modelo_id"]
             isOneToOne: false
             referencedRelation: "modelos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ia_consumo: {
+        Row: {
+          criado_em: string
+          custo_usd: number
+          duracao_ms: number
+          id: string
+          modelo: string
+          ok: boolean
+          origem: string
+          tokens_entrada: number
+          tokens_saida: number
+          usuario_id: string | null
+        }
+        Insert: {
+          criado_em?: string
+          custo_usd?: number
+          duracao_ms?: number
+          id?: string
+          modelo: string
+          ok?: boolean
+          origem: string
+          tokens_entrada?: number
+          tokens_saida?: number
+          usuario_id?: string | null
+        }
+        Update: {
+          criado_em?: string
+          custo_usd?: number
+          duracao_ms?: number
+          id?: string
+          modelo?: string
+          ok?: boolean
+          origem?: string
+          tokens_entrada?: number
+          tokens_saida?: number
+          usuario_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ia_consumo_usuario_id_fkey"
+            columns: ["usuario_id"]
+            isOneToOne: false
+            referencedRelation: "usuarios_acesso"
             referencedColumns: ["id"]
           },
         ]
@@ -1403,6 +1501,39 @@ export type Database = {
           name?: string
           sort_order?: number
           updated_at?: string
+        }
+        Relationships: []
+      }
+      metricas_api: {
+        Row: {
+          chamadas: number
+          erros: number
+          hora: string
+          lentas: number
+          max_ms: number
+          metodo: string
+          rota: string
+          soma_ms: number
+        }
+        Insert: {
+          chamadas?: number
+          erros?: number
+          hora: string
+          lentas?: number
+          max_ms?: number
+          metodo: string
+          rota: string
+          soma_ms?: number
+        }
+        Update: {
+          chamadas?: number
+          erros?: number
+          hora?: string
+          lentas?: number
+          max_ms?: number
+          metodo?: string
+          rota?: string
+          soma_ms?: number
         }
         Relationships: []
       }
@@ -2465,13 +2596,16 @@ export type Database = {
       dispatch_backup_payload: { Args: { payload: Json }; Returns: undefined }
       display_repetidos_cor: { Args: { p_cor: string }; Returns: string }
       fn_auditoria_b64: { Args: { p_valor: string }; Returns: string }
-      fn_auditoria_retencao: { Args: never; Returns: number }
+      fn_auditoria_retencao: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
       fn_auditoria_veiculo: {
         Args: { p_linha: Json; p_tabela: string }
         Returns: Json
       }
       fn_backup_link: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           atualizado_em: string
           url: string
@@ -2545,7 +2679,10 @@ export type Database = {
       }
       fn_cpf_cnpj_valido: { Args: { p_doc: string }; Returns: boolean }
       fn_cron_token_valido: { Args: { p_token: string }; Returns: boolean }
-      fn_disparar_finalizacao: { Args: never; Returns: number }
+      fn_disparar_finalizacao: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
       fn_documentos_parse_token: {
         Args: { p_carro_placa: string; p_filename: string }
         Returns: Json
@@ -2554,8 +2691,21 @@ export type Database = {
         Args: { p_carro_id: string }
         Returns: undefined
       }
-      fn_finalizacao_ativa: { Args: never; Returns: boolean }
+      fn_finalizacao_ativa: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
       fn_finalizar_veiculo: { Args: { p_carro_id: string }; Returns: Json }
+      fn_metricas_api_registrar: {
+        Args: {
+          p_erro: boolean
+          p_metodo: string
+          p_ms: number
+          p_rota: string
+        }
+        Returns: undefined
+      }
+      fn_painel_metricas: { Args: Record<PropertyKey, never>; Returns: Json }
       fn_venda_entradas_substituir: {
         Args: { p_entradas: Json; p_venda_id: string }
         Returns: {
@@ -2580,7 +2730,10 @@ export type Database = {
           isSetofReturn: true
         }
       }
-      fn_vendas_auto_finalizar: { Args: never; Returns: number }
+      fn_vendas_auto_finalizar: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
       fn_vendas_cancelar: {
         Args: { p_venda_id: string }
         Returns: {
@@ -2706,9 +2859,12 @@ export type Database = {
       }
       normalize_business_token: { Args: { p_value: string }; Returns: string }
       normalize_repetidos_cor: { Args: { p_cor: string }; Returns: string }
-      refresh_anuncios_reference_projection: { Args: never; Returns: number }
+      refresh_anuncios_reference_projection: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
       refresh_repetidos_projection: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           grupos_repetidos: number
           registros_repetidos: number

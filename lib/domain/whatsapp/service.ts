@@ -35,7 +35,7 @@ export type WhatsappDeps = {
   buscarUsuarioPorNumero(numeroCanonico: string): Promise<UsuarioBot | null>;
   contarPedidosUltimaHora(usuarioId: string): Promise<number>;
   usuarioAprovado(status: string): boolean;
-  interpretarPorLlm(texto: string): Promise<PedidoWhatsapp | null>;
+  interpretarPorLlm(texto: string, usuarioId: string): Promise<PedidoWhatsapp | null>;
   buscarCarroPorPlaca(placa: string): Promise<{ id: string; placa: string } | null>;
   listarDocumentos(carroId: string): Promise<ArquivoBot[]>;
   listarFotos(carroId: string): Promise<ArquivoBot[]>;
@@ -97,7 +97,7 @@ export async function processarMensagemWhatsapp(mensagem: MensagemRecebida, deps
     let pedido = interpretarPorRegra(texto);
     let interpretadoPor: "regra" | "llm" = "regra";
     if (!pedido) {
-      pedido = await deps.interpretarPorLlm(texto);
+      pedido = await deps.interpretarPorLlm(texto, usuario.id);
       interpretadoPor = "llm";
     }
     if (!pedido) {

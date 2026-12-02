@@ -57,6 +57,26 @@ test("manifest, service worker e notificação do push", async ({ page, context 
       { timeout: 15_000 }
     )
     .toEqual([{ title: "Preço alterado: ONIX 1.0 LT 2020/2021", body: "ABC1D23 · de R$ 65.000,00 por R$ 62.900,00", tag: "carro-c-1", url: "/vendedor/veiculo/c-1" }]);
+
+  // O aviso do administrador abre o painel; qualquer outro endereço cai no /vendedor.
+  for (const [tag, url] of [["revisao", "/admin/painel"], ["fora", "/admin/usuarios"]]) {
+    await cdp.send("ServiceWorker.deliverPushMessage", {
+      origin: ORIGIN,
+      registrationId: registration.registrationId,
+      data: JSON.stringify({ title: tag, body: "", url, tag })
+    });
+  }
+  await expect
+    .poll(
+      () =>
+        page.evaluate(async () => {
+          const reg = await navigator.serviceWorker.getRegistration("/vendedor");
+          const abertas = ((await reg?.getNotifications()) ?? []).map((n) => [n.tag, (n.data as { url?: string }).url]);
+          return Object.fromEntries(abertas) as Record<string, string>;
+        }),
+      { timeout: 15_000 }
+    )
+    .toMatchObject({ revisao: "/admin/painel", fora: "/vendedor" });
 });
 
 test("manifest e ícones abrem sem login (fora do middleware)", async ({ request }) => {

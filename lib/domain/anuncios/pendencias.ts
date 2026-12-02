@@ -21,6 +21,8 @@ export type ConfirmarPendenciaAnuncioInput = {
    * recusada: ela valeria para um preço que ninguém publicou.
    */
   precoEsperado?: number | null;
+  /** De onde veio a confirmação (aparece na auditoria). */
+  origem?: string;
 };
 
 export type PendenciaAnuncioConfirmada = {
@@ -39,7 +41,7 @@ export type PendenciaAnuncioConfirmada = {
  * anúncio (abaixo de SECRETARIO) só muda o preço com a pendência aberta de verdade.
  */
 export async function confirmarPendenciaAnuncio(input: ConfirmarPendenciaAnuncioInput): Promise<PendenciaAnuncioConfirmada> {
-  const { supabase, actor, anuncioId, code, precoEsperado } = input;
+  const { supabase, actor, anuncioId, code, precoEsperado, origem } = input;
   if (!isAnuncioInsightCode(code)) throw new ApiHttpError(400, "INSIGHT_CODE_INVALIDO", "Pendência desconhecida.");
 
   const { data: anuncio, error } = await supabase
@@ -62,7 +64,7 @@ export async function confirmarPendenciaAnuncio(input: ConfirmarPendenciaAnuncio
       throw new ApiHttpError(409, "PRECO_MUDOU", "O preço de tabela mudou. Confira o novo valor e confirme de novo.");
     }
     if (!hasRequiredRole(actor.role, "SECRETARIO")) await exigirPendenciaAberta(supabase, anuncioId);
-    describeAudit(CONTEXTO_PRECO_CONFIRMADO);
+    describeAudit(origem ? `${CONTEXTO_PRECO_CONFIRMADO} (${origem})` : CONTEXTO_PRECO_CONFIRMADO);
     await updateAnuncio({
       supabase,
       actor,

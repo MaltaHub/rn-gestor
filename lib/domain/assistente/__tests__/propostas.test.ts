@@ -171,6 +171,9 @@ describe("texto → pedido", () => {
 
   it("desconhecido e número inválido não passam", () => {
     expect(pedidoDaSaida({ ...saida, acao: "desconhecido" }, "apague tudo")).toBeNull();
+    const envelope = { ...saida, acao: "registrar_envelope" as const, item_envelope: "envelope" as const, observacao: "Galpão" };
+    expect(pedidoDaSaida(envelope, "o HB20 foi para o Galpão")).toBeNull();
+    expect(pedidoDaSaida(envelope, "o envelope do HB20 foi para o Galpão")).toMatchObject({ acao: "registrar_envelope" });
     expect(pedidoDaSaida({ ...saida, veiculo_km: -5 }, "x")).toBeNull();
   });
 

@@ -8,9 +8,12 @@ import { confirmarPendenciaAnuncio } from "@/lib/domain/anuncios/pendencias";
 import { ANUNCIO_INSIGHT_CODE } from "@/lib/domain/anuncios-insights";
 import { updateAnuncio } from "@/lib/domain/anuncios/service";
 import { interpretarTexto } from "@/lib/domain/assistente/interpretar";
+import { registrarTentativa } from "@/lib/domain/assistente/revisoes";
+import { TEXTO_RECUSA, mudaPrecoDemais } from "@/lib/domain/assistente/seguranca";
 import {
   CARGO_ALTERA_VEICULO,
   TEXTO_AJUDA,
+  mudancasDePreco,
   cargoPermite,
   localizar,
   proporAlteracao,
@@ -50,6 +53,8 @@ type DomainSupabase = SupabaseClient<Database>;
 type Contexto = { supabase: DomainSupabase; actor: ActorContext };
 
 const MAX_ENVELOPES = 200;
+/** Vai para os detalhes da auditoria: é por ela que se contam as gravações seguidas. */
+const ORIGEM = "pelo assistente";
 const SELECT_VEICULO =
   "id, placa, cor, ano_fab, ano_mod, hodometro, preco_original, local, estado_venda, proposito, em_estoque, tem_chave_r, tem_manual, ano_ipva_pago, tirou_fotos, modelos(modelo), anuncios(id, valor_anuncio)";
 
@@ -100,7 +105,7 @@ async function carregarEstoque(supabase: DomainSupabase): Promise<VeiculoAssiste
   return rows.map(toVeiculo);
 }
 
-async function carregarVeiculo(supabase: DomainSupabase, carroId: string): Promise<VeiculoAssistente> {
+export async function carregarVeiculo(supabase: DomainSupabase, carroId: string): Promise<VeiculoAssistente> {
   const { data, error } = await supabase.from("carros").select(SELECT_VEICULO).eq("id", carroId).maybeSingle();
   if (error) {
     console.error("[ASSISTENTE_VEICULO_FAILED]", { carroId, error });
@@ -170,7 +175,7 @@ export async function estadoAssistente({ supabase, actor }: Contexto): Promise<E
   return { iaDisponivel: llmDisponivel(), podeAlterarVeiculo: hasRequiredRole(actor.role, CARGO_ALTERA_VEICULO), pendencias };
 }
 
-async function carregarLocais(supabase: DomainSupabase): Promise<string[]> {
+export async function carregarLocais(supabase: DomainSupabase): Promise<string[]> {
   const { data, error } = await supabase.from("lookup_locations").select("code").eq("is_active", true).order("sort_order");
   if (error) {
     console.error("[ASSISTENTE_LOCAIS_FAILED]", { error });
@@ -181,7 +186,11 @@ async function carregarLocais(supabase: DomainSupabase): Promise<string[]> {
 
 /** Texto digitado. A IA só entra se as regras simples não entenderem. */
 export async function responderTexto(ctx: Contexto, texto: string): Promise<RespostaAssistente> {
-  const pedido = await interpretarTexto(texto);
+  const pedido = await interpretarTexto(texto, ctx.actor.userId);
+  if (pedido === "manipulacao") {
+    await registrarTentativa(ctx.supabase, ctx.actor, texto);
+    return { tipo: "mensagem", texto: TEXTO_RECUSA };
+  }
   if (pedido) return responderPedido(ctx, pedido);
   return {
     tipo: "mensagem",
@@ -203,7 +212,8 @@ export async function responderPedido({ supabase, actor }: Contexto, pedido: Ped
     const [estoque, locais] = await Promise.all([carregarEstoque(supabase), pedido.campo === "local" ? carregarLocais(supabase) : []]);
     const achado = localizar(pedido, estoque);
     if ("resposta" in achado) return achado.resposta;
-    return proporAlteracao(pedido, achado.veiculo, { locais, anoAtual: new Date().getFullYear() });
+    const resposta = proporAlteracao(pedido, achado.veiculo, { locais, anoAtual: new Date().getFullYear() });
+    return avisarRetencao(resposta, achado.veiculo, actor);
   }
 
   const quadro = await carregarPendencias(supabase);
@@ -216,7 +226,20 @@ export async function responderPedido({ supabase, actor }: Contexto, pedido: Ped
     return proporRegistroEnvelope(pedido, achado.veiculo, atual ? situacaoEnvelope(atual) : "sem registro");
   }
 
-  return responderConfirmacao(pedido, quadro);
+  const resposta = responderConfirmacao(pedido, quadro);
+  const veiculo = resposta.tipo === "proposta" ? quadro.porId.get(resposta.veiculo.carroId) : undefined;
+  return veiculo ? avisarRetencao(resposta, veiculo, actor) : resposta;
+}
+
+/** Só avisa antes: quem retém de verdade é `confirmarAcao`. */
+function avisarRetencao(resposta: RespostaAssistente, veiculo: VeiculoAssistente, actor: ActorContext): RespostaAssistente {
+  if (resposta.tipo !== "proposta" || actor.role === "ADMINISTRADOR") return resposta;
+  if (!mudancasDePreco(resposta.acao, veiculo).some(({ de, para }) => mudaPrecoDemais(para, [de]))) return resposta;
+  return {
+    ...resposta,
+    avisos: [...resposta.avisos, "Muda mais de R$ 5.000: só vale depois que o administrador aprovar."],
+    confirmar: "Enviar para aprovação"
+  };
 }
 
 function responderConfirmacao(pedido: Pedido, { pendencias, porId }: QuadroPendencias): RespostaAssistente {
@@ -275,8 +298,11 @@ function exigirIgual(atual: unknown, visto: unknown) {
 
 const motivoDe = (acao: AcaoAssistente) => `Assistente: ${acao.motivo || "pendência confirmada"}`;
 
-/** A pessoa confirmou: revalida cargo e valores e grava pelos serviços de sempre. */
-export async function executarAcao(ctx: Contexto, acao: AcaoAssistente): Promise<ResultadoAssistente> {
+/**
+ * Revalida cargo e valores e grava pelos serviços de sempre. Quem decide se grava ou retém é
+ * `confirmarAcao`. `emNomeDe`: quem pediu, quando é o administrador que aprova (registro de envelope).
+ */
+export async function executarAcao(ctx: Contexto, acao: AcaoAssistente, { emNomeDe = null }: { emNomeDe?: string | null } = {}): Promise<ResultadoAssistente> {
   const { supabase, actor } = ctx;
   const feito = (texto: string, proximo: RespostaAssistente | null = null): ResultadoAssistente => ({ texto, proximo });
 
@@ -302,7 +328,7 @@ export async function executarAcao(ctx: Contexto, acao: AcaoAssistente): Promise
     }
 
     case "ipva_pago": {
-      const { anoIpvaPago } = await confirmarIpvaPago(supabase, acao.carroId, acao.para, "pelo assistente");
+      const { anoIpvaPago } = await confirmarIpvaPago(supabase, acao.carroId, acao.para, ORIGEM);
       return feito(`Pronto: IPVA pago até ${anoIpvaPago}.`);
     }
 
@@ -312,7 +338,8 @@ export async function executarAcao(ctx: Contexto, acao: AcaoAssistente): Promise
         actor,
         anuncioId: acao.anuncioId,
         code: ANUNCIO_INSIGHT_CODE.ATUALIZAR_ANUNCIO,
-        precoEsperado: acao.para
+        precoEsperado: acao.para,
+        origem: ORIGEM
       });
       return feito(valorNovo == null ? "Pendência confirmada." : `Pronto: o anúncio agora está com ${formatBRL(valorNovo)}.`);
     }
@@ -328,12 +355,17 @@ export async function executarAcao(ctx: Contexto, acao: AcaoAssistente): Promise
     }
 
     case "pendencia_envelope": {
-      await registrarPosse(supabase, actor, { carro_id: acao.carroId, item: acao.item, posse: "no_envelope" });
+      await registrarPosse(supabase, actor, { carro_id: acao.carroId, item: acao.item, posse: "no_envelope" }, ORIGEM);
       return feito(`Pronto: ${ENVELOPE_ITEM_LABEL[acao.item].toLowerCase()} ${guardadoLabel(acao.item).toLowerCase()}.`);
     }
 
     case "registro_envelope": {
-      await registrarPosse(supabase, actor, { carro_id: acao.carroId, item: acao.item, posse: "com_usuario", observacao: acao.observacao });
+      await registrarPosse(
+        supabase,
+        actor,
+        { carro_id: acao.carroId, item: acao.item, posse: "com_usuario", observacao: acao.observacao, ...(emNomeDe ? { usuario_auth_user_id: emNomeDe } : {}) },
+        ORIGEM
+      );
       return feito(`Registrado: ${ENVELOPE_ITEM_LABEL[acao.item].toLowerCase()}, ${acao.observacao}.`);
     }
   }

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { AuthSessionProvider } from "@/components/auth/auth-provider";
 import { GlobalErrorListener } from "@/components/shared/global-error-listener";
+import { VercelMetricas } from "@/components/shared/vercel-metricas";
 import { DialogHost } from "@/components/ui/dialog/confirm";
 import "./globals.css";
 import "@/styles/anuncio-insights.css";
@@ -17,6 +18,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <GlobalErrorListener />
         <AuthSessionProvider>{children}</AuthSessionProvider>
         <DialogHost />
+        {process.env.VERCEL_ENV === "production" ? <VercelMetricas /> : null}
       </body>
     </html>
   );
