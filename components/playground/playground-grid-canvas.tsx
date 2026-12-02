@@ -358,7 +358,7 @@ function PlaygroundFeedHeader(props: {
         ([column, expression]) => !props.target.lockedFilterColumns.includes(column) && expression.trim().length > 0
       ).length
     : 0;
-  const showPager = props.target.kind === "feed" && props.target.showPaginationInHeader;
+  const showPager = props.target.showPaginationInHeader;
   const statusLabel =
     props.record?.status === "loading"
       ? "Sincronizando"

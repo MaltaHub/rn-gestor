@@ -1591,9 +1591,11 @@ export function PlaygroundWorkspace({ actor, accessToken, devRole, onSignOut }: 
 
             fragmentChanged = true;
             changed = true;
+            const query = updater(fragment.query);
             return {
               ...fragment,
-              query: updater(fragment.query),
+              // Fatia de linhas: filtrar não pode trocar a fatia (viraria outro bloco 1).
+              query: fragment.kind === "rows" ? { ...query, page: fragment.query.page } : query,
               renderedAt: updatedAt
             };
           });

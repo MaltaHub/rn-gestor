@@ -8,7 +8,8 @@
 
 App **Next.js 15 (App Router) + React 19 + Supabase**. O nome `rn-gestor` é histórico — **não é
 React Native**. Backend-mediated: o browser fala com as API Routes do Next, e só o servidor toca o
-Supabase com `service_role`. Deploy na Vercel a cada push na `main`.
+Supabase com `service_role`. Deploy na Vercel a cada push na `main`, em `gru1` (`vercel.json`): o banco fica em
+`sa-east-1`, e em outra região cada consulta cruza o continente.
 
 ## Invariantes não-óbvios (leia antes de tocar em código)
 
@@ -128,6 +129,10 @@ import { apiFetch } from "@/lib/api/http-client";
     e ícones em `public/icons/` ficam FORA do matcher do middleware (senão o navegador recebe o login). Push =
     trigger `trg_carros_push_vendedor` → pg_net → `/api/v1/internal/push` (regra em [lib/domain/push/eventos.ts](lib/domain/push/eventos.ts));
     desliga em `internal.app_settings.push_vendedor_ativo`. Chaves VAPID nas envs (`.env.example`). O SW não guarda API em cache.
+
+15. **Playground: ordenar vale DENTRO do bloco.** A página (1/2, 2/2) define as linhas na ordem base da tabela; a
+    ordenação só rearruma o bloco, no cliente ([feed-local-sort.ts](components/playground/domain/feed-local-sort.ts)) — não volte a ordenar no
+    servidor nem a zerar a página ao ordenar.
 
 ## Ambiente local (Windows)
 

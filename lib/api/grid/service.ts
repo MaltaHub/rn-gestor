@@ -291,6 +291,10 @@ export async function listGridRows(input: {
   for (const rule of sortChain) {
     query = query.order(rule.column, { ascending: rule.dir === "asc" });
   }
+  // Desempate pela chave: sem ele, empates mudam de lugar entre as páginas (linha repetida ou perdida).
+  if (config.sortableColumns.includes(config.primaryKey) && !sortChain.some((rule) => rule.column === config.primaryKey)) {
+    query = query.order(config.primaryKey, { ascending: true });
+  }
 
   const { data, error, count } = await query.range(from, to);
   if (error) {

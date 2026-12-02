@@ -18,7 +18,7 @@ import {
   type PlaygroundFeedDataTarget
 } from "@/components/playground/domain/feed-data";
 import { filterAnd } from "@/components/ui-grid/core/filter-predicate";
-import { feedNeedsLocalSort, sortAndPageFeedRows } from "@/components/playground/domain/feed-local-sort";
+import { sortFeedBlockRows } from "@/components/playground/domain/feed-local-sort";
 import { mergeResolvedGridFilters, resolveFilterNodeToGridFilters } from "@/components/ui-grid/core/filter-resolve";
 import type { PlaygroundPage, PlaygroundProchColumn } from "@/components/playground/types";
 import type { GridListPayload, RequestAuth, SheetKey } from "@/components/ui-grid/types";
@@ -28,8 +28,6 @@ const RELATION_KEY_LOOKUP_CAP = 2000;
 
 const MAX_CONCURRENT_FEED_REQUESTS = 3;
 /** Ordenação local (coluna virtual/FK expandida): teto de linhas buscadas para ordenar. */
-const LOCAL_SORT_ROW_CAP = 5000;
-const LOCAL_SORT_PAGE_SIZE = 200;
 const EMPTY_RELATION_CACHE: Partial<Record<SheetKey, GridListPayload>> = {};
 
 type ActiveRequest = {
@@ -126,29 +124,6 @@ export function usePlaygroundFeedData(params: {
     };
   }, []);
 
-  /** Todas as linhas filtradas (sem ordem do servidor), em lotes de 200, até o teto. */
-  const fetchAllFeedRowsUnsorted = useCallback(
-    async (requestParams: ReturnType<typeof buildPlaygroundFeedRequestParams>, signal: AbortSignal): Promise<GridListPayload> => {
-      const rows: Array<Record<string, unknown>> = [];
-      let first: GridListPayload | null = null;
-      for (let page = 1; rows.length < LOCAL_SORT_ROW_CAP; page += 1) {
-        const payload = await fetchPlaygroundFeedRows({
-          ...requestParams,
-          page,
-          pageSize: LOCAL_SORT_PAGE_SIZE,
-          sort: [],
-          requestAuth: requestAuthRef.current,
-          signal
-        });
-        first ??= payload;
-        rows.push(...payload.rows);
-        if (payload.rows.length < LOCAL_SORT_PAGE_SIZE || rows.length >= payload.totalRows) break;
-      }
-      return { ...(first as GridListPayload), rows, page: 1, pageSize: rows.length };
-    },
-    []
-  );
-
   const loadTarget = useCallback(async (target: PlaygroundFeedDataTarget, options?: RefreshOptions) => {
     const requestKey = buildPlaygroundFeedRequestKey(target);
     const cachedPayload = options?.force ? null : cacheRef.current.get(requestKey) ?? null;
@@ -215,15 +190,11 @@ export function usePlaygroundFeedData(params: {
         requestParams.filters = mergeResolvedGridFilters(requestParams.filters, resolved.filters);
       }
 
-      // Ordem que o servidor não faz (virtual/FK expandida): busca TODAS as linhas
-      // filtradas sem ordem; a página é montada no cliente (rowsByTargetId).
-      const payload = feedNeedsLocalSort(target)
-        ? await fetchAllFeedRowsUnsorted(requestParams, controller.signal)
-        : await fetchPlaygroundFeedRows({
-            ...requestParams,
-            requestAuth: requestAuthRef.current,
-            signal: controller.signal
-          });
+      const payload = await fetchPlaygroundFeedRows({
+        ...requestParams,
+        requestAuth: requestAuthRef.current,
+        signal: controller.signal
+      });
 
       if (activeRequestsRef.current.get(target.id)?.sequence !== sequence) {
         return null;
@@ -266,7 +237,7 @@ export function usePlaygroundFeedData(params: {
       }
       setRefreshingCount((count) => Math.max(0, count - 1));
     }
-  }, [fetchAllFeedRowsUnsorted]);
+  }, []);
 
   const refreshTargets = useCallback(
     async (ids?: string[], options?: RefreshOptions) => {
@@ -445,17 +416,14 @@ export function usePlaygroundFeedData(params: {
       ) as Record<string, Record<string, Record<string, unknown>>>,
     [relationCache, targets]
   );
-  // Linhas EXIBIDAS de cada alvo (a página). Com ordenação local, o registro guarda
-  // todas as linhas filtradas e aqui elas são ordenadas pelo valor exibido e paginadas.
+  // Linhas EXIBIDAS de cada alvo: as da página dele, na ordem escolhida para o bloco.
   const rowsByTargetId = useMemo(() => {
     const targetById = new Map(targets.map((target) => [target.id, target]));
     return Object.fromEntries(
       Object.entries(recordsByTargetId).map(([targetId, record]) => {
         const target = targetById.get(targetId);
         const rows =
-          target && feedNeedsLocalSort(target)
-            ? sortAndPageFeedRows(record.rows, target, relationDisplayLookupByTargetId[targetId] ?? {})
-            : record.rows;
+          target ? sortFeedBlockRows(record.rows, target, relationDisplayLookupByTargetId[targetId] ?? {}) : record.rows;
         return [targetId, rows];
       })
     ) as Record<string, Array<Record<string, unknown>>>;

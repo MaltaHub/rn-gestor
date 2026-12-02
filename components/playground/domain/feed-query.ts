@@ -138,11 +138,8 @@ export function toggleFeedSort(
     nextSort.splice(existingIndex, 1);
   }
 
-  return normalizeFeedQuery({
-    ...normalized,
-    sort: nextSort,
-    page: 1
-  });
+  // A página fica: ordenar rearruma o bloco, não troca as linhas dele.
+  return normalizeFeedQuery({ ...normalized, sort: nextSort });
 }
 
 export function buildFragmentFeedQuery(params: {

@@ -354,7 +354,8 @@ export function buildPlaygroundFeedDataTargets(feeds: PlaygroundFeed[]) {
         query: fragmentQuery,
         displayColumnOverrides: getFeedFragmentDisplayColumnOverrides(feed, fragment),
         columnStyles: getEffectiveColumnStyles(feed.columnStyles, fragment.columnStyles),
-        showPaginationInHeader: false,
+        // Fatia de linhas tem a página fixa ("Linhas 36-70"); os demais fragmentos paginam como o pai.
+        showPaginationInHeader: fragment.kind !== "rows" && feed.showPaginationInHeader === true,
         // Fragments inherit the parent feed's column-header visibility setting.
         hideColumnHeader: feed.hideColumnHeader === true,
         lockedFilterColumns: Array.from(
@@ -378,7 +379,8 @@ export function buildPlaygroundFeedRequestKey(target: PlaygroundFeedDataTarget) 
   return stableStringify({
     table: target.table,
     columns: fetchedColumns,
-    query: target.query
+    // A ordem é aplicada dentro do bloco, no cliente: ordenar não refaz a busca.
+    query: { ...target.query, sort: [] }
   });
 }
 
@@ -400,7 +402,8 @@ export function buildPlaygroundFeedRequestParams(target: PlaygroundFeedDataTarge
     query: query.query,
     matchMode: query.matchMode,
     filters: query.filters,
-    sort: query.sort
+    // Ordem base da tabela: é ela que define quais linhas são de cada página.
+    sort: []
   };
 }
 
