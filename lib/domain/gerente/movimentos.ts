@@ -22,7 +22,7 @@ export type EntradaAuditoria = {
 
 /** Tabelas de cada filtro (allow-list: o cliente escolhe o tipo, nunca a tabela). */
 export const TABELAS_DO_TIPO: Record<TipoMovimento, string[]> = {
-  todos: ["carros", "vendas", "venda_entradas", "documentos", "notas_fiscais", "pericias", "venda_documentos", "anuncios", "observacoes", "finalizados"],
+  todos: ["carros", "vendas", "venda_entradas", "documentos", "notas_fiscais", "pericias", "venda_documentos", "anuncios", "observacoes", "revisoes", "finalizados"],
   carros: ["carros", "finalizados"],
   precos: ["carros"],
   vendas: ["vendas", "venda_entradas"],

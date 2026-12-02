@@ -25,6 +25,7 @@ export type GridTableName = Extract<
   | "modelos"
   | "notas_fiscais"
   | "pericias"
+  | "revisoes"
   | "remetentes"
   | "responsaveis_virado"
   | "repetidos"
@@ -72,6 +73,11 @@ export const GRID_TABLE_POLICIES: Record<GridTableName, GridTablePolicy> = {
     minDeleteRole: "GERENTE"
   },
   pericias: {
+    minReadRole: "VENDEDOR",
+    minWriteRole: "SECRETARIO",
+    minDeleteRole: "GERENTE"
+  },
+  revisoes: {
     minReadRole: "VENDEDOR",
     minWriteRole: "SECRETARIO",
     minDeleteRole: "GERENTE"

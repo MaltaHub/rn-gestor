@@ -5,6 +5,7 @@
  * Enriquecimento de anúncios é delegado a lib/api/anuncios-insights.ts.
  */
 
+import { enrichRevisaoGridRows } from "@/lib/domain/revisoes/grid";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { ApiHttpError } from "@/lib/api/errors";
 import { enrichAnuncioGridRows } from "@/lib/api/anuncios-insights";
@@ -172,6 +173,10 @@ export async function enrichGridRowsWithInsights(params: {
 
   if (params.table === "vendas") {
     return enrichVendaGridRows(params.supabase, params.rows);
+  }
+
+  if (params.table === "revisoes") {
+    return enrichRevisaoGridRows(params.supabase, params.rows);
   }
 
   return params.rows;

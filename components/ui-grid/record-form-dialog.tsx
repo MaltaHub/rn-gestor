@@ -332,7 +332,7 @@ export function RecordFormDialog({
     return (
       <input
         id={inputId}
-        type={kind === "datetime" ? "datetime-local" : "text"}
+        type={kind === "datetime" ? "datetime-local" : kind === "date" ? "date" : "text"}
         inputMode={kind === "number" ? "decimal" : undefined}
         value={values[column] ?? ""}
         data-testid={`rrc-field-${column}`}

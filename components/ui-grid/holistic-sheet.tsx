@@ -50,6 +50,7 @@ import {
   parseBooleanLikeValue,
   shouldUppercaseInput,
   splitBulkLineWithFallback,
+  SIM_NAO_OPTIONS,
   type BulkSeparator
 } from "@/components/ui-grid/sheet-form";
 import {
@@ -1017,6 +1018,24 @@ export function HolisticSheet({
               { value: "DESAPROVADO", label: "Desaprovado" }
             ]
           }
+        : activeSheet.key === "revisoes"
+          ? {
+              garantia_tipo: [
+                { value: "CORREIA", label: "Correia" },
+                { value: "FABRICA", label: "Fábrica" }
+              ],
+              garantia_situacao: [
+                { value: "ATIVA", label: "Ativa" },
+                { value: "NAO_ATIVA", label: "Não ativa" },
+                { value: "SEM_INFORMACAO", label: "Sem informação na fábrica" }
+              ]
+            }
+        : activeSheet.key === "carros"
+          ? {
+              // Três estados (sim / não / não informado): lista, não chave liga-desliga.
+              garantia_fabrica: SIM_NAO_OPTIONS,
+              revisado: SIM_NAO_OPTIONS
+            }
         : activeSheet.key === "notas_fiscais"
           ? {
               tipo: [
@@ -2385,7 +2404,7 @@ export function HolisticSheet({
         <>
           <input
             id={inputId}
-            type={fieldKind === "number" ? "number" : fieldKind === "datetime" ? "datetime-local" : "text"}
+            type={fieldKind === "number" ? "number" : fieldKind === "datetime" ? "datetime-local" : fieldKind === "date" ? "date" : "text"}
             inputMode={fieldKind === "number" ? "decimal" : undefined}
             value={formValues[column] ?? ""}
             onChange={(event) =>
@@ -3552,7 +3571,7 @@ export function HolisticSheet({
 
     return (
       <input
-        type={fieldKind === "number" ? "number" : fieldKind === "datetime" ? "datetime-local" : "text"}
+        type={fieldKind === "number" ? "number" : fieldKind === "datetime" ? "datetime-local" : fieldKind === "date" ? "date" : "text"}
         value={props.value}
         onChange={(event) => props.onChange(event.target.value)}
         data-testid={props.testId}

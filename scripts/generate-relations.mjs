@@ -46,6 +46,7 @@ const GRID_TABLES = new Set([
   "remetentes",
   "responsaveis_virado",
   "repetidos",
+  "revisoes",
   "usuarios_acesso",
   "vendas",
   "venda_entradas"

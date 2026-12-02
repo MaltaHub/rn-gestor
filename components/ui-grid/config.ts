@@ -94,6 +94,14 @@ export const SHEETS: SheetConfig[] = [
     lockedColumns: ["id", "created_at", "updated_at"],
   }),
 
+  defineSheet("revisoes", {
+    label: "REVISOES",
+    group: "Operacional",
+    description: "Garantia (correia/fabrica), ultima revisao e previsao por veiculo",
+    primaryKey: "carro_id",
+    lockedColumns: ["carro_id", "placa", "situacao", "created_at", "updated_at"],
+  }),
+
   defineSheet("modelos", {
     label: "MODELOS",
     group: "Operacional",

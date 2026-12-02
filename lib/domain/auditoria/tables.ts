@@ -35,6 +35,7 @@ export const AUDITED_TABLES: readonly AuditTable[] = [
   { key: "responsaveis_virado", label: "Titulares do CRLV", group: "operacao" },
   { key: "notas_fiscais", label: "Notas fiscais", group: "operacao" },
   { key: "pericias", label: "Perícias", group: "operacao" },
+  { key: "revisoes", label: "Revisões", group: "operacao" },
   { key: "carro_caracteristicas_visuais", label: "Características visuais do carro", group: "operacao" },
   { key: "carro_caracteristicas_tecnicas", label: "Características técnicas do carro", group: "operacao" },
   { key: "caracteristicas_visuais", label: "Características visuais", group: "configuracao" },

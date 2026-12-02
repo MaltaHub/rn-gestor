@@ -494,6 +494,7 @@ export type Database = {
           estado_venda: string
           foto_capa_id: string | null
           fotos_pasta_id: string | null
+          garantia_fabrica: boolean | null
           hodometro: number | null
           id: string
           info_confirmada: Json
@@ -506,6 +507,7 @@ export type Database = {
           preco_original: number | null
           proposito: string
           renavam: string | null
+          revisado: boolean | null
           tem_chave_r: boolean | null
           tem_fotos: boolean
           tem_manual: boolean | null
@@ -531,6 +533,7 @@ export type Database = {
           estado_venda: string
           foto_capa_id?: string | null
           fotos_pasta_id?: string | null
+          garantia_fabrica?: boolean | null
           hodometro?: number | null
           id?: string
           info_confirmada?: Json
@@ -543,6 +546,7 @@ export type Database = {
           preco_original?: number | null
           proposito?: string
           renavam?: string | null
+          revisado?: boolean | null
           tem_chave_r?: boolean | null
           tem_fotos?: boolean
           tem_manual?: boolean | null
@@ -568,6 +572,7 @@ export type Database = {
           estado_venda?: string
           foto_capa_id?: string | null
           fotos_pasta_id?: string | null
+          garantia_fabrica?: boolean | null
           hodometro?: number | null
           id?: string
           info_confirmada?: Json
@@ -580,6 +585,7 @@ export type Database = {
           preco_original?: number | null
           proposito?: string
           renavam?: string | null
+          revisado?: boolean | null
           tem_chave_r?: boolean | null
           tem_fotos?: boolean
           tem_manual?: boolean | null
@@ -1896,6 +1902,59 @@ export type Database = {
         }
         Relationships: []
       }
+      revisoes: {
+        Row: {
+          carro_id: string
+          created_at: string
+          garantia_ativada_em: string | null
+          garantia_ativada_km: number | null
+          garantia_situacao: string | null
+          garantia_tipo: string | null
+          observacao: string | null
+          proxima_revisao_em: string | null
+          proxima_revisao_km: number | null
+          ultima_revisao_em: string | null
+          ultima_revisao_km: number | null
+          updated_at: string
+        }
+        Insert: {
+          carro_id: string
+          created_at?: string
+          garantia_ativada_em?: string | null
+          garantia_ativada_km?: number | null
+          garantia_situacao?: string | null
+          garantia_tipo?: string | null
+          observacao?: string | null
+          proxima_revisao_em?: string | null
+          proxima_revisao_km?: number | null
+          ultima_revisao_em?: string | null
+          ultima_revisao_km?: number | null
+          updated_at?: string
+        }
+        Update: {
+          carro_id?: string
+          created_at?: string
+          garantia_ativada_em?: string | null
+          garantia_ativada_km?: number | null
+          garantia_situacao?: string | null
+          garantia_tipo?: string | null
+          observacao?: string | null
+          proxima_revisao_em?: string | null
+          proxima_revisao_km?: number | null
+          ultima_revisao_em?: string | null
+          ultima_revisao_km?: number | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "revisoes_carro_id_fkey"
+            columns: ["carro_id"]
+            isOneToOne: true
+            referencedRelation: "carros"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       usuarios_acesso: {
         Row: {
           aprovado_em: string | null
@@ -2445,6 +2504,7 @@ export type Database = {
           estado_venda: string
           foto_capa_id: string | null
           fotos_pasta_id: string | null
+          garantia_fabrica: boolean | null
           hodometro: number | null
           id: string
           info_confirmada: Json
@@ -2457,6 +2517,7 @@ export type Database = {
           preco_original: number | null
           proposito: string
           renavam: string | null
+          revisado: boolean | null
           tem_chave_r: boolean | null
           tem_fotos: boolean
           tem_manual: boolean | null

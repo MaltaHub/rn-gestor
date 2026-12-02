@@ -2,7 +2,17 @@ import type { SheetKey } from "@/components/ui-grid/types";
 import { isIsoDateTime, normalizeBulkToken, toEditable } from "@/components/ui-grid/value-format";
 
 export type BulkSeparator = ";" | "," | "|" | "\t";
-export type FormFieldKind = "text" | "relation" | "lookup" | "boolean" | "number" | "datetime";
+export type FormFieldKind = "text" | "relation" | "lookup" | "boolean" | "number" | "date" | "datetime";
+
+/** Sim/não que também pode ficar vazio (não informado). */
+export const SIM_NAO_OPTIONS = [
+  { value: "true", label: "Sim" },
+  { value: "false", label: "Não" }
+];
+const TRI_STATE_COLUMNS = new Set(["garantia_fabrica", "revisado"]);
+
+/** Só o dia (coluna `date`): nunca vira datetime, que mudaria o dia pelo fuso. */
+const DATE_ONLY_COLUMN = /^(garantia_ativada|ultima_revisao|proxima_revisao)_em$/;
 export type FormPickerOption = {
   value: string;
   label: string;
@@ -58,9 +68,11 @@ export function getFormFieldKind(context: FormFieldContext, column: string): For
   if (context.relationByColumn[column]) return "relation";
   if ((context.lookupOptionsByColumn[column] ?? []).length > 0) return "lookup";
 
+  if (DATE_ONLY_COLUMN.test(column)) return "date";
+
   const sampleValue = context.sampleValueByColumn[column];
   if (typeof sampleValue === "boolean" || column.startsWith("em_") || column.startsWith("tem_")) return "boolean";
-  if (typeof sampleValue === "number" || /(^ano_|preco|valor|hodometro|qtde)/.test(column)) return "number";
+  if (typeof sampleValue === "number" || /(^ano_|preco|valor|hodometro|qtde|_km$)/.test(column)) return "number";
   // NUNCA classificar por "contem T" (Date.parse lenient) — usar o check ISO estrito.
   if (isIsoDateTime(sampleValue) || column.includes("data_")) {
     return "datetime";
@@ -232,6 +244,7 @@ export function coerceFormValue(params: {
   const inputValue = params.rawValue.trim();
   const value = params.normalizedOptionValueByColumn[params.column]?.[normalizeBulkToken(inputValue)] ?? inputValue;
   if (!value) return null;
+  if (TRI_STATE_COLUMNS.has(params.column)) return parseBooleanLikeValue(value);
 
   const fieldKind = getFormFieldKind(params.fieldContext, params.column);
   if (fieldKind === "number") {
