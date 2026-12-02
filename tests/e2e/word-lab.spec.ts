@@ -1,4 +1,10 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
+
+/** Tecla que so move a selecao: o editor le a selecao do navegador DEPOIS; sem a folga, a tecla seguinte usa a antiga. */
+async function moverSelecao(page: Page, tecla: string) {
+  await page.keyboard.press(tecla);
+  await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => window.setTimeout(resolve, 100))));
+}
 
 // Validacao em navegador real do editor Word via rota-lab /dev/word-lab.
 
@@ -278,19 +284,19 @@ test("duas colunas: blocos independentes com formatacao propria + preview flex",
 test("pincel de formatacao: copia o formato e cola na proxima selecao", async ({ page }) => {
   const content = page.locator(".word-editor-content");
   await content.click();
-  await page.keyboard.press("Control+End");
+  await moverSelecao(page, "Control+End");
   await page.keyboard.press("Enter");
   await page.keyboard.type("origem destino");
 
   // Formata "origem " (negrito) e arma o pincel a partir dela.
-  await page.keyboard.press("Home");
-  await page.keyboard.press("Shift+Control+ArrowRight");
+  await moverSelecao(page, "Home");
+  await moverSelecao(page, "Shift+Control+ArrowRight");
   await page.getByRole("button", { name: "Negrito" }).click();
   await page.getByRole("button", { name: /Pincel de formatação/ }).click();
 
   // Seleciona "destino" -> o formato copiado e aplicado automaticamente.
-  await page.keyboard.press("End");
-  await page.keyboard.press("Shift+Control+ArrowLeft");
+  await moverSelecao(page, "End");
+  await moverSelecao(page, "Shift+Control+ArrowLeft");
 
   const p = content.locator("p", { hasText: "origem destino" });
   // "destino" ganha o negrito (a seleção de palavra varia por SO: pode virar 1 ou 2 <strong>).
@@ -300,10 +306,10 @@ test("pincel de formatacao: copia o formato e cola na proxima selecao", async ({
 test("tamanho de fonte flexivel: digitar 17 vira 17pt no texto", async ({ page }) => {
   const content = page.locator(".word-editor-content");
   await content.click();
-  await page.keyboard.press("Control+End");
+  await moverSelecao(page, "Control+End");
   await page.keyboard.press("Enter");
   await page.keyboard.type("Fonte sob medida");
-  await page.keyboard.press("Shift+Home");
+  await moverSelecao(page, "Shift+Home");
 
   const sizeInput = page.getByLabel("Tamanho da fonte");
   await sizeInput.fill("17");
