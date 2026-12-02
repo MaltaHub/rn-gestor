@@ -2048,7 +2048,7 @@ test("impressao no layout compacto monta um bloco por secao e o padrao continua 
   const html = await page.evaluate(() => (window as unknown as { __printCapture: { html: string } }).__printCapture.html);
   expect(html).toContain("size: A4 landscape");
   expect(html.match(/class="coluna"/g)).toHaveLength(3);
-  expect(html).toMatch(/class="titulo"><th colspan="1">\d+ Loja 1</);
+  expect(html).toMatch(/class="titulo"><th colspan="1">\d+ loja_centro</);
   expect(html).toContain("ABC1234");
   expect(html).not.toContain("print-section-head");
 });
