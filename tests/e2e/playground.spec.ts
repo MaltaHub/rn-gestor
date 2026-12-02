@@ -690,6 +690,8 @@ test("playground reconfigura alimentador com paginacao no header e ancora durant
     )
     .toBe(1);
 
+  // O cabeçalho só fica fixo com o mouse sobre o bloco: parado na célula, ela sairia de baixo dele ao rolar.
+  await page.getByTestId("playground-feed-page-next-feed-a").hover();
   const grid = page.getByTestId("playground-grid-scroll");
   await grid.evaluate((node) => {
     node.scrollTop = 130;
