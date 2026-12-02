@@ -5,6 +5,7 @@ import { FocusDialog, dialogStyles } from "@/components/ui/dialog/focus-dialog";
 import type { RequestAuth } from "@/components/ui-grid/types";
 import { confirmarAssistente, desfazerAssistente, perguntarAssistente } from "@/components/vendedor/assistente/api";
 import { AssistenteArquivos } from "@/components/vendedor/assistente/assistente-arquivos";
+import { AssistenteLote, Avisos, Linhas } from "@/components/vendedor/assistente/assistente-lote";
 import { BotaoPendencia, Contextos, Pendencias } from "@/components/vendedor/assistente/assistente-pendencias";
 import {
   atualizarAssistente,
@@ -25,6 +26,16 @@ function chaveDaAcao(acao: AcaoAssistente): string | null {
   if (acao.tipo === "pendencia_preco") return chavePreco(acao.anuncioId);
   if (acao.tipo === "pendencia_envelope") return chaveEnvelope(acao.carroId, acao.item);
   return null;
+}
+
+/** Pergunta ou proposta que ainda espera a pessoa (pendência já confirmada foi respondida). */
+function emAberto(item: ItemConversa, marcas: Record<string, Marca>): boolean {
+  if (item.de !== "assistente" || item.encerrada) return false;
+  const { resposta } = item;
+  if (resposta.tipo === "escolher" || resposta.tipo === "lote") return true;
+  if (resposta.tipo !== "proposta") return false;
+  const chave = chaveDaAcao(resposta.acao);
+  return !chave || !(chave in marcas);
 }
 
 const dizer = (texto: string) => incluirNaConversa({ de: "assistente", resposta: { tipo: "mensagem", texto } });
@@ -75,8 +86,18 @@ export function AssistentePainel({ auth }: { auth: RequestAuth }) {
     const pergunta = texto.trim();
     if (!pergunta || ocupado) return;
     setTexto("");
+    const abertas = new Set(conversa.filter((item) => emAberto(item, marcas)).map((item) => item.id));
     incluirNaConversa({ de: "pessoa", texto: pergunta });
-    void executar(() => perguntarAssistente(auth, { texto: pergunta }));
+    void executar(async () => {
+      const resposta = await perguntarAssistente(auth, { texto: pergunta });
+      // Novo pedido: o que ficou sem resposta deixa de valer. Texto não entendido não derruba nada.
+      if (!(resposta.tipo === "mensagem" && resposta.semPedido)) {
+        atualizarAssistente((atual) => ({
+          conversa: atual.conversa.map((item) => (item.de === "assistente" && abertas.has(item.id) ? { ...item, encerrada: true, substituida: true } : item))
+        }));
+      }
+      return resposta;
+    });
   }
 
   function escolher(item: ItemConversa, label: string, pedido: Pedido) {
@@ -88,11 +109,22 @@ export function AssistentePainel({ auth }: { auth: RequestAuth }) {
   /** `marca` = pendência com botão de ida e volta; na lista, o próprio botão responde (sem rolar a conversa). */
   function confirmar(acao: AcaoAssistente, marca: string | null, naLista = true) {
     void executar(async () => {
-      const resultado = await confirmarAssistente(auth, acao);
+      const resultado = await confirmarAssistente(auth, [acao]);
       const confirmada = Boolean(marca && resultado.desfazer);
       if (marca && resultado.retido) marcar(marca, { estado: "retida" });
       else if (marca && resultado.desfazer) marcar(marca, { estado: "confirmada", desfazer: resultado.desfazer });
       if (!confirmada || !naLista) dizer(resultado.texto);
+      avisarDadosAlterados();
+      return resultado.proximo;
+    }, false);
+  }
+
+  function confirmarLote(item: ItemConversa, acoes: AcaoAssistente[], rotulo: string) {
+    encerrar(item.id);
+    incluirNaConversa({ de: "pessoa", texto: rotulo });
+    void executar(async () => {
+      const resultado = await confirmarAssistente(auth, acoes);
+      dizer(resultado.texto);
       avisarDadosAlterados();
       return resultado.proximo;
     }, false);
@@ -161,10 +193,12 @@ export function AssistentePainel({ auth }: { auth: RequestAuth }) {
               key={item.id}
               resposta={item.resposta}
               encerrada={Boolean(item.encerrada)}
+              substituida={Boolean(item.substituida)}
               ocupado={ocupado}
               marcas={marcas}
               onEscolher={(label, pedido) => escolher(item, label, pedido)}
               onConfirmar={(proposta) => confirmarProposta(item, proposta)}
+              onConfirmarLote={(acoes, rotulo) => confirmarLote(item, acoes, rotulo)}
               onCancelar={() => {
                 encerrar(item.id);
                 dizer("Cancelado. Nada foi alterado.");
@@ -182,29 +216,45 @@ export function AssistentePainel({ auth }: { auth: RequestAuth }) {
   );
 }
 
-function Resposta({
+type RespostaProps = {
+  resposta: RespostaAssistente;
+  encerrada: boolean;
+  substituida: boolean;
+  ocupado: boolean;
+  marcas: Record<string, Marca>;
+  onEscolher: (label: string, pedido: Pedido) => void;
+  onConfirmar: (proposta: PropostaAssistente) => void;
+  onConfirmarLote: (acoes: AcaoAssistente[], rotulo: string) => void;
+  onCancelar: () => void;
+  onConfirmarPendencia: (acao: AcaoAssistente, marca: string | null) => void;
+  onDesfazer: (marca: string, dados: Extract<Marca, { estado: "confirmada" }>) => void;
+  onDesfazerProposta: (marca: string, dados: Extract<Marca, { estado: "confirmada" }>) => void;
+};
+
+function Resposta(props: RespostaProps) {
+  const conteudo = <ConteudoResposta {...props} />;
+  if (!props.substituida) return conteudo;
+  return (
+    <div className={styles.substituida} data-testid="assistente-substituida">
+      {conteudo}
+      <p className={styles.nota}>Não respondido: você fez outro pedido.</p>
+    </div>
+  );
+}
+
+function ConteudoResposta({
   resposta,
   encerrada,
   ocupado,
   marcas,
   onEscolher,
   onConfirmar,
+  onConfirmarLote,
   onCancelar,
   onConfirmarPendencia,
   onDesfazer,
   onDesfazerProposta
-}: {
-  resposta: RespostaAssistente;
-  encerrada: boolean;
-  ocupado: boolean;
-  marcas: Record<string, Marca>;
-  onEscolher: (label: string, pedido: Pedido) => void;
-  onConfirmar: (proposta: PropostaAssistente) => void;
-  onCancelar: () => void;
-  onConfirmarPendencia: (acao: AcaoAssistente, marca: string | null) => void;
-  onDesfazer: (marca: string, dados: Extract<Marca, { estado: "confirmada" }>) => void;
-  onDesfazerProposta: (marca: string, dados: Extract<Marca, { estado: "confirmada" }>) => void;
-}) {
+}: RespostaProps) {
   if (resposta.tipo === "mensagem") return <p className={styles.assistente}>{resposta.texto}</p>;
   if (resposta.tipo === "arquivos") return <AssistenteArquivos resposta={resposta} />;
 
@@ -246,6 +296,10 @@ function Resposta({
     );
   }
 
+  if (resposta.tipo === "lote") {
+    return <AssistenteLote resposta={resposta} encerrada={encerrada} ocupado={ocupado} onConfirmar={onConfirmarLote} onCancelar={onCancelar} />;
+  }
+
   const chave = chaveDaAcao(resposta.acao);
   const marca = chave ? marcas[chave] : undefined;
   return (
@@ -257,21 +311,9 @@ function Resposta({
           {resposta.veiculo.placa} · {resposta.veiculo.titulo}
         </strong>
         <small>{resposta.veiculo.detalhe}</small>
-        {resposta.linhas.map((linha) => (
-          <p key={linha.rotulo} className={styles.linha}>
-            <span>{linha.rotulo}</span>
-            <span className={styles.de}>{linha.de}</span>
-            <Icon name="chevronRight" size={14} aria-label="para" />
-            <strong>{linha.para}</strong>
-          </p>
-        ))}
+        <Linhas linhas={resposta.linhas} />
         <Contextos contextos={resposta.contextos ?? []} />
-        {resposta.avisos.map((aviso) => (
-          <p key={aviso} className={styles.aviso}>
-            <Icon name="alert" size={14} />
-            {aviso}
-          </p>
-        ))}
+        <Avisos avisos={resposta.avisos} />
         {encerrada ? null : (
           <div className={styles.acoes}>
             {marca ? null : (

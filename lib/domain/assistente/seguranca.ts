@@ -4,7 +4,7 @@ import { normalizarTexto } from "@/lib/domain/whatsapp/interpretar";
  * O que o assistente recusa na hora e o que ele só executa com o OK do ADMINISTRADOR
  * (decisões do Kaic, 2026-12-02). Puro: quem lê o banco é `confirmar.ts`.
  */
-export const MOTIVOS_REVISAO = ["MANIPULACAO", "PRECO", "SEGUIDAS"] as const;
+export const MOTIVOS_REVISAO = ["MANIPULACAO", "PRECO", "SEGUIDAS", "VARIOS"] as const;
 export type MotivoRevisao = (typeof MOTIVOS_REVISAO)[number];
 
 /** Mudança de preço (para mais ou para menos) acima disto espera o administrador. */
@@ -16,7 +16,8 @@ export const JANELA_GRAVACOES_MS = 10 * 60 * 1000;
 export const ROTULO_MOTIVO: Record<MotivoRevisao, string> = {
   MANIPULACAO: "Tentativa de manipular o assistente",
   PRECO: "Preço muda mais de R$ 5.000",
-  SEGUIDAS: "Muitas alterações seguidas"
+  SEGUIDAS: "Muitas alterações seguidas",
+  VARIOS: "Altera vários veículos de uma vez"
 };
 
 /** Resposta única: não explica o que foi detectado. */

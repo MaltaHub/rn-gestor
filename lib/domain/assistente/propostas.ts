@@ -16,9 +16,10 @@ const KM_MAX = 1_000_000;
 const VARIACAO_AVISO = 0.15;
 
 export const TEXTO_AJUDA = [
-  "Altero um dado de um veículo por vez, sempre mostrando o antes e o depois para você confirmar:",
+  "Altero dados dos veículos, sempre mostrando o antes e o depois para você confirmar:",
   "• Preço de tabela e/ou do anúncio: “altere o ônix preto 30km para 40.990”",
   "• KM, local, chave reserva, manual e IPVA pago: “o HB20 ABC1D23 foi para o Galpão”",
+  "• Vários de uma vez, com a aprovação do administrador: “ABC1D23 e DEF4G56 foram para o Galpão”, “todos os gols brancos na Loja 1”",
   "Cuido das pendências: “já troquei o anúncio do argo branco”, “a chave reserva da toro está com o despachante”, “pendências”.",
   "E trago documentos e links: “CRLV ABC1D23”, “laudo da toro preta”, “link das fotos do onix”, “catálogo”."
 ].join("\n");
@@ -195,7 +196,7 @@ export function proporAlteracao(pedido: Pedido, veiculo: VeiculoAssistente, ctx:
 }
 
 /** Quem pode propor a alteração: o mesmo cargo que já altera nas telas (IPVA pago: todos). */
-export function cargoPermite(pedido: Pedido, role: AppRole): boolean {
+export function cargoPermite(pedido: Pick<Pedido, "campo">, role: AppRole): boolean {
   return pedido.campo === "ipva_pago" || hasRequiredRole(role, CARGO_ALTERA_VEICULO);
 }
 

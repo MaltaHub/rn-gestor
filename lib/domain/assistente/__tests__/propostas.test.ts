@@ -183,19 +183,23 @@ describe("pendências", () => {
 });
 
 describe("texto → pedido", () => {
+  const itemSaida = {
+    placas: [] as string[],
+    modelo: "onix" as string | null,
+    cor: "preto" as string | null,
+    ano: null,
+    km_atual: 30000 as number | null,
+    preco_atual: null,
+    todos: false,
+    campo: "preco" as "preco" | "local" | null,
+    valor_numero: 40990 as number | null,
+    valor_texto: null as string | null,
+    valor_sim_nao: null,
+    alvo_preco: null
+  };
   const saida = {
     acao: "alterar" as const,
-    veiculo_placa: null,
-    veiculo_modelo: "onix",
-    veiculo_cor: "preto",
-    veiculo_ano: null,
-    veiculo_km: 30000,
-    veiculo_preco_atual: null,
-    campo: "preco" as const,
-    valor_numero: 40990,
-    valor_texto: null,
-    valor_sim_nao: null,
-    alvo_preco: null,
+    itens: [itemSaida],
     pendencia: null,
     item_envelope: null,
     documento: null,
@@ -204,7 +208,7 @@ describe("texto → pedido", () => {
 
   it("vira pedido válido, e a placa escrita no texto vence a da IA", () => {
     expect(pedidoDaSaida(saida, "altere o ônix preto 30km para 40.990")).toMatchObject({ acao: "alterar", campo: "preco", valor: 40990, alvoPreco: null });
-    expect(pedidoDaSaida({ ...saida, veiculo_placa: "XXX0000" }, "tabela do ABC1D23 para 40.990")?.veiculo.placa).toBe("ABC1D23");
+    expect(pedidoDaSaida({ ...saida, itens: [{ ...itemSaida, placas: ["XXX0000"] }] }, "tabela do ABC1D23 para 40.990")?.veiculo.placa).toBe("ABC1D23");
   });
 
   it("desconhecido e número inválido não passam", () => {
@@ -212,11 +216,34 @@ describe("texto → pedido", () => {
     const envelope = { ...saida, acao: "registrar_envelope" as const, item_envelope: "envelope" as const, observacao: "Galpão" };
     expect(pedidoDaSaida(envelope, "o HB20 foi para o Galpão")).toBeNull();
     expect(pedidoDaSaida(envelope, "o envelope do HB20 foi para o Galpão")).toMatchObject({ acao: "registrar_envelope" });
-    expect(pedidoDaSaida({ ...saida, veiculo_km: -5 }, "x")).toBeNull();
+    expect(pedidoDaSaida({ ...saida, itens: [{ ...itemSaida, km_atual: -5 }] }, "x")).toBeNull();
+  });
+
+  it("vários: cada placa do texto vira um item; placa inventada pela IA derruba o pedido", () => {
+    const local = { ...itemSaida, modelo: null, cor: null, km_atual: null, campo: "local" as const, valor_numero: null, valor_texto: "Galpão" };
+    const lote = pedidoDaSaida({ ...saida, itens: [{ ...local, placas: ["ABC1D23"] }] }, "ABC1D23 e DEF4G56 foram para o Galpão");
+    expect(lote).toMatchObject({ acao: "varios", campo: null });
+    expect(lote?.itens.map((item) => [item.veiculo.placa, item.campo, item.valor])).toEqual([
+      ["ABC1D23", "local", "Galpão"],
+      ["DEF4G56", "local", "Galpão"]
+    ]);
+
+    const dois = [{ ...local, placas: ["ABC1D23"] }, { ...local, placas: ["DEF4G56"], valor_texto: "Loja 1" }];
+    expect(pedidoDaSaida({ ...saida, itens: dois }, "ABC1D23 no Galpão e DEF4G56 na Loja 1")?.itens).toHaveLength(2);
+    expect(pedidoDaSaida({ ...saida, itens: dois }, "ABC1D23 no Galpão e DEF4G57 na Loja 1")).toBeNull();
+    expect(pedidoDaSaida({ ...saida, itens: [{ ...local, modelo: "gol", todos: true }] }, "todos os gols no Galpão")).toMatchObject({
+      acao: "varios",
+      itens: [{ todos: true, veiculo: { modelo: "gol" } }]
+    });
+  });
+
+  it("vários que não são alteração não viram lote", () => {
+    expect(pedidoDaSaida({ ...saida, acao: "documentos", itens: [itemSaida, { ...itemSaida, modelo: "gol" }] }, "fotos do onix e do gol")).toMatchObject({ acao: "varios", itens: [] });
+    expect(pedidoDaSaida({ ...saida, acao: "varios" }, "altere o onix e mande o crlv do gol")).toMatchObject({ acao: "varios", itens: [] });
   });
 
   it("documento: a IA só diz qual; com a placa, nem passa pela IA", () => {
-    const documento = { ...saida, acao: "documentos" as const, campo: null, valor_numero: null };
+    const documento = { ...saida, acao: "documentos" as const, itens: [{ ...itemSaida, campo: null, valor_numero: null }] };
     expect(pedidoDaSaida({ ...documento, documento: "pericia" }, "me manda o laudo do onix preto")).toMatchObject({ acao: "documentos", documento: "pericia" });
     expect(pedidoDaSaida(documento, "documentos do onix preto")).toMatchObject({ documento: "todos" });
     expect(pedidoDaSaida({ ...saida, documento: "crlv" }, "altere")).toMatchObject({ acao: "alterar", documento: null });

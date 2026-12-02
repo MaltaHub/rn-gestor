@@ -10,6 +10,7 @@ import { updateAnuncio } from "@/lib/domain/anuncios/service";
 import { carregarContextos } from "@/lib/domain/assistente/contextos";
 import { responderCatalogo, responderDocumentos } from "@/lib/domain/assistente/documentos";
 import { interpretarTexto } from "@/lib/domain/assistente/interpretar";
+import { montarLote } from "@/lib/domain/assistente/lote";
 import { registrarTentativa } from "@/lib/domain/assistente/revisoes";
 import { TEXTO_RECUSA, mudaPrecoDemais } from "@/lib/domain/assistente/seguranca";
 import {
@@ -31,6 +32,7 @@ import type {
   EstadoAssistente,
   Pedido,
   PendenciasAssistente,
+  PropostaAssistente,
   RespostaAssistente,
   ResultadoAssistente,
   VeiculoResumo
@@ -204,11 +206,12 @@ export async function responderTexto(ctx: Contexto, texto: string): Promise<Resp
   const pedido = await interpretarTexto(texto, ctx.actor.userId);
   if (pedido === "manipulacao") {
     await registrarTentativa(ctx.supabase, ctx.actor, texto);
-    return { tipo: "mensagem", texto: TEXTO_RECUSA };
+    return { tipo: "mensagem", texto: TEXTO_RECUSA, semPedido: true };
   }
   if (pedido) return responderPedido(ctx, pedido);
   return {
     tipo: "mensagem",
+    semPedido: true,
     texto: llmDisponivel()
       ? `Não entendi esse pedido.\n\n${TEXTO_AJUDA}`
       : "Os pedidos por texto ainda não estão ligados (falta a chave da IA). As pendências acima funcionam normalmente."
@@ -217,18 +220,25 @@ export async function responderTexto(ctx: Contexto, texto: string): Promise<Resp
 
 /** Pedido já estruturado (da IA ou do botão que a pessoa tocou). Nunca grava. */
 export async function responderPedido({ supabase, actor }: Contexto, pedido: Pedido): Promise<RespostaAssistente> {
-  if (pedido.acao === "ajuda") return { tipo: "mensagem", texto: TEXTO_AJUDA };
-  if (pedido.acao === "varios") return { tipo: "mensagem", texto: "Um pedido por vez, por favor: um veículo e um dado. Qual é o primeiro?" };
+  if (pedido.acao === "ajuda") return { tipo: "mensagem", texto: TEXTO_AJUDA, semPedido: true };
 
-  if (pedido.acao === "alterar") {
-    if (!cargoPermite(pedido, actor.role)) {
+  if (pedido.acao === "alterar" || pedido.acao === "varios") {
+    const alteracoes = pedido.acao === "varios" ? pedido.itens : [pedido];
+    if (alteracoes.length === 0) {
+      return { tipo: "mensagem", texto: "Uma coisa por vez, por favor: alterar veículos, confirmar uma pendência ou trazer um documento. Qual é a primeira?" };
+    }
+    if (!alteracoes.every((item) => cargoPermite(item, actor.role))) {
       return { tipo: "mensagem", texto: "Seu cargo não altera dados do veículo. Peça a um secretário, gerente ou administrador; as pendências você pode confirmar." };
     }
-    const [estoque, locais] = await Promise.all([carregarEstoque(supabase), pedido.campo === "local" ? carregarLocais(supabase) : []]);
+    const [estoque, locais] = await Promise.all([
+      carregarEstoque(supabase),
+      alteracoes.some((item) => item.campo === "local") ? carregarLocais(supabase) : []
+    ]);
+    const ctx = { locais, anoAtual: new Date().getFullYear() };
+    if (pedido.acao === "varios") return avisarRetencaoDoLote(montarLote(pedido, estoque, ctx), estoque, actor);
     const achado = localizar(pedido, estoque);
     if ("resposta" in achado) return achado.resposta;
-    const resposta = proporAlteracao(pedido, achado.veiculo, { locais, anoAtual: new Date().getFullYear() });
-    return avisarRetencao(resposta, achado.veiculo, actor);
+    return avisarRetencao(proporAlteracao(pedido, achado.veiculo, ctx), achado.veiculo, actor);
   }
 
   if (pedido.acao === "documentos") return responderPedidoDeDocumento({ supabase, actor }, pedido);
@@ -264,13 +274,31 @@ async function responderPedidoDeDocumento(ctx: Contexto, pedido: Pedido): Promis
   return "resposta" in achado ? achado.resposta : responderDocumentos(ctx, achado.veiculo, documento);
 }
 
-/** Só avisa antes: quem retém de verdade é `confirmarAcao`. */
+/** Só avisa antes: quem retém de verdade é `confirmarAcoes`. */
 function avisarRetencao(resposta: RespostaAssistente, veiculo: VeiculoAssistente, actor: ActorContext): RespostaAssistente {
   if (resposta.tipo !== "proposta" || actor.role === "ADMINISTRADOR") return resposta;
   if (!mudancasDePreco(resposta.acao, veiculo).some(({ de, para }) => mudaPrecoDemais(para, [de]))) return resposta;
   return {
     ...resposta,
     avisos: [...resposta.avisos, "Muda mais de R$ 5.000: só vale depois que o administrador aprovar."],
+    confirmar: "Enviar para aprovação"
+  };
+}
+
+function avisarRetencaoDoLote(resposta: RespostaAssistente, estoque: VeiculoAssistente[], actor: ActorContext): RespostaAssistente {
+  const avisar = (proposta: PropostaAssistente): PropostaAssistente => {
+    const veiculo = estoque.find((item) => item.id === proposta.veiculo.carroId);
+    const avisada = veiculo ? avisarRetencao(proposta, veiculo, actor) : proposta;
+    return avisada.tipo === "proposta" ? avisada : proposta;
+  };
+  if (resposta.tipo === "proposta") return avisar(resposta);
+  if (resposta.tipo !== "lote") return resposta;
+  const itens = resposta.itens.map(avisar);
+  if (actor.role === "ADMINISTRADOR" || new Set(itens.map((item) => item.veiculo.carroId)).size === 1) return { ...resposta, itens };
+  return {
+    ...resposta,
+    itens,
+    avisos: [...resposta.avisos, "Vários veículos de uma vez: só vale depois que o administrador aprovar."],
     confirmar: "Enviar para aprovação"
   };
 }
@@ -335,7 +363,7 @@ const motivoDe = (acao: AcaoAssistente) => `Assistente: ${acao.motivo || "pendê
 
 /**
  * Revalida cargo e valores e grava pelos serviços de sempre. Quem decide se grava ou retém é
- * `confirmarAcao`. `emNomeDe`: quem pediu, quando é o administrador que aprova (registro de envelope).
+ * `confirmarAcoes`. `emNomeDe`: quem pediu, quando é o administrador que aprova (registro de envelope).
  */
 export async function executarAcao(ctx: Contexto, acao: AcaoAssistente, { emNomeDe = null }: { emNomeDe?: string | null } = {}): Promise<ResultadoAssistente> {
   const { supabase, actor } = ctx;
@@ -449,6 +477,7 @@ async function alterarPreco({ supabase, actor }: Contexto, acao: Extract<AcaoAss
       console.error("[ASSISTENTE_ANUNCIO_FAILED]", { anuncioId: veiculo.anuncio.id, error });
       return {
         texto: `A tabela do ${veiculo.placa} mudou para ${formatBRL(acao.para)}, mas o anúncio NÃO foi gravado. Confirme a pendência para tentar de novo.`,
+        parcial: true,
         proximo: await lembreteDoAnuncio(supabase, acao)
       };
     }

@@ -15,12 +15,24 @@ const MAX_DECIDIDAS = 20;
 /** Uma notificação de manipulação por pessoa a cada 10 minutos: insistir não vira enxurrada. */
 const SILENCIO_MS = 10 * 60 * 1000;
 
-const propostaSchema = z.object({
+const itemSchema = z.object({
   veiculo: z.object({ carroId: z.string(), placa: z.string(), titulo: z.string(), detalhe: z.string() }),
   linhas: z.array(z.object({ rotulo: z.string(), de: z.string(), para: z.string() })),
   acao: acaoSchema
 });
-export type PropostaGravada = z.infer<typeof propostaSchema>;
+export type ItemRevisao = z.infer<typeof itemSchema>;
+
+/** Um item por alteração. O formato antigo (a proposta solta, de um veículo) vira lista de um. */
+const propostaSchema = z.union([
+  z.object({ itens: z.array(itemSchema).min(1) }).transform(({ itens }) => itens),
+  itemSchema.transform((item) => [item])
+]);
+
+/** "ABC1D23" ou "3 veículos". */
+export function rotuloDosItens(itens: Array<Pick<ItemRevisao, "veiculo">>): string {
+  const placas = Array.from(new Set(itens.map((item) => item.veiculo.placa)));
+  return placas.length === 1 ? placas[0] : `${placas.length} veículos`;
+}
 
 export type SituacaoRevisao = "PENDENTE" | "APROVADA" | "RECUSADA" | "EXPIRADA";
 
@@ -33,8 +45,8 @@ export type RevisaoAssistente = {
   solicitante: string | null;
   decisor: string | null;
   decididoEm: string | null;
-  veiculo: PropostaGravada["veiculo"] | null;
-  linhas: PropostaGravada["linhas"];
+  /** Vazio = tentativa de manipulação (não há o que aprovar). */
+  itens: Array<Pick<ItemRevisao, "veiculo" | "linhas">>;
 };
 
 type RevisaoRow = Database["public"]["Tables"]["assistente_revisoes"]["Row"];
@@ -51,13 +63,12 @@ function falha(codigo: string, mensagem: string, error: unknown): never {
 
 const desde = (ms: number) => new Date(Date.now() - ms).toISOString();
 
-export function lerProposta(valor: Json | null): PropostaGravada | null {
+export function lerProposta(valor: Json | null): ItemRevisao[] {
   const lida = propostaSchema.safeParse(valor);
-  return lida.success ? lida.data : null;
+  return lida.success ? lida.data : [];
 }
 
 function toRevisao(row: RevisaoComPessoas): RevisaoAssistente {
-  const proposta = lerProposta(row.proposta);
   return {
     id: row.id,
     criadoEm: row.criado_em,
@@ -67,8 +78,7 @@ function toRevisao(row: RevisaoComPessoas): RevisaoAssistente {
     solicitante: row.solicitante?.nome ?? null,
     decisor: row.decisor?.nome ?? null,
     decididoEm: row.decidido_em,
-    veiculo: proposta?.veiculo ?? null,
-    linhas: proposta?.linhas ?? []
+    itens: lerProposta(row.proposta).map(({ veiculo, linhas }) => ({ veiculo, linhas }))
   };
 }
 
@@ -114,7 +124,7 @@ export async function registrarTentativa(supabase: DomainSupabase, actor: ActorC
   );
 }
 
-export async function pendentesDoUsuario(supabase: DomainSupabase, usuarioId: string): Promise<PropostaGravada[]> {
+export async function pendentesDoUsuario(supabase: DomainSupabase, usuarioId: string): Promise<ItemRevisao[][]> {
   const { data, error } = await supabase
     .from("assistente_revisoes")
     .select("proposta")
@@ -122,13 +132,13 @@ export async function pendentesDoUsuario(supabase: DomainSupabase, usuarioId: st
     .eq("situacao", "PENDENTE")
     .gte("criado_em", desde(VALIDADE_MS));
   if (error) falha("REVISAO_READ_FAILED", "Falha ao consultar as aprovações.", error);
-  return (data ?? []).flatMap((row) => lerProposta(row.proposta) ?? []);
+  return (data ?? []).map((row) => lerProposta(row.proposta));
 }
 
 export async function registrarRevisao(
   supabase: DomainSupabase,
   actor: ActorContext,
-  dados: { texto: string; motivos: MotivoRevisao[]; proposta: PropostaAssistente }
+  dados: { texto: string; motivos: MotivoRevisao[]; itens: PropostaAssistente[] }
 ): Promise<void> {
   const { data, error } = await supabase
     .from("assistente_revisoes")
@@ -136,7 +146,7 @@ export async function registrarRevisao(
       usuario_id: actor.userId,
       texto: dados.texto.slice(0, 300),
       motivos: dados.motivos,
-      proposta: dados.proposta as unknown as Json
+      proposta: { itens: dados.itens } as unknown as Json
     })
     .select("id")
     .single();
@@ -144,7 +154,7 @@ export async function registrarRevisao(
   await avisar(
     supabase,
     {
-      title: `Pedido para aprovar: ${dados.proposta.veiculo.placa}`,
+      title: `Pedido para aprovar: ${rotuloDosItens(dados.itens)}`,
       body: `${actor.userName} · ${dados.motivos.map((motivo) => ROTULO_MOTIVO[motivo]).join(" e ")}`,
       url: "/admin/painel",
       tag: `revisao-${data.id}`
@@ -178,7 +188,7 @@ export async function reivindicarRevisao(
   actor: ActorContext,
   id: string,
   situacao: "APROVADA" | "RECUSADA"
-): Promise<{ proposta: PropostaGravada | null; solicitante: Pessoa; usuarioId: string | null }> {
+): Promise<{ itens: ItemRevisao[]; solicitante: Pessoa; usuarioId: string | null }> {
   const { data, error } = await supabase
     .from("assistente_revisoes")
     .update({ situacao, decidido_por: actor.userId, decidido_em: new Date().toISOString() })
@@ -190,7 +200,7 @@ export async function reivindicarRevisao(
   if (error) falha("REVISAO_WRITE_FAILED", "Falha ao registrar a decisão.", error);
   if (!data) throw new ApiHttpError(409, "REVISAO_ENCERRADA", "Esse pedido já foi decidido ou passou de 24 horas.");
   const row = data as unknown as RevisaoComPessoas;
-  return { proposta: lerProposta(row.proposta), solicitante: row.solicitante, usuarioId: row.usuario_id };
+  return { itens: lerProposta(row.proposta), solicitante: row.solicitante, usuarioId: row.usuario_id };
 }
 
 /** A execução falhou depois do "aprovar": volta a ficar pendente. */
@@ -203,13 +213,24 @@ export async function devolverRevisao(supabase: DomainSupabase, id: string): Pro
   if (error) console.error("[REVISAO_DEVOLVER_FAILED]", { id, error });
 }
 
-export async function avisarSolicitante(supabase: DomainSupabase, usuarioId: string | null, aprovada: boolean, placa: string | null): Promise<void> {
+const DECISAO = {
+  aprovada: { title: "Pedido aprovado", texto: "o administrador aprovou e já está gravado." },
+  parcial: { title: "Pedido aprovado em parte", texto: "o administrador aprovou, mas parte não foi gravada (o valor mudou). Confira os veículos." },
+  recusada: { title: "Pedido recusado", texto: "o administrador recusou; nada foi alterado." }
+};
+
+export async function avisarSolicitante(
+  supabase: DomainSupabase,
+  usuarioId: string | null,
+  decisao: keyof typeof DECISAO,
+  rotulo: string | null
+): Promise<void> {
   if (!usuarioId) return;
   await avisar(
     supabase,
     {
-      title: aprovada ? "Pedido aprovado" : "Pedido recusado",
-      body: `${placa ?? "Pedido"}: ${aprovada ? "o administrador aprovou e já está gravado." : "o administrador recusou; nada foi alterado."}`,
+      title: DECISAO[decisao].title,
+      body: `${rotulo ?? "Pedido"}: ${DECISAO[decisao].texto}`,
       url: "/vendedor",
       tag: "revisao-decisao"
     },

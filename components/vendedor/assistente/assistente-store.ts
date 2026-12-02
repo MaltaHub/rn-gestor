@@ -11,7 +11,7 @@ import type { DesfazerPendencia, EstadoAssistente, PendenciasAssistente, Respost
  */
 export type ItemConversa =
   | { id: number; de: "pessoa"; texto: string }
-  | { id: number; de: "assistente"; resposta: RespostaAssistente; encerrada?: boolean; marca?: string };
+  | { id: number; de: "assistente"; resposta: RespostaAssistente; encerrada?: boolean; /** Ninguém respondeu: veio outro pedido. */ substituida?: boolean };
 
 /** Pendência mexida nesta sessão: `desfazer` = confirmada e dá para voltar atrás. */
 export type Marca = { estado: "confirmada"; desfazer: DesfazerPendencia } | { estado: "retida" };

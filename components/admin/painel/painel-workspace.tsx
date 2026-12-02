@@ -67,7 +67,9 @@ export function PainelWorkspace({ actor, accessToken, devRole = null }: PainelWo
     if (aprovar) {
       const ok = await confirmDialog({
         title: "Aprovar o pedido?",
-        message: `${revisao.veiculo?.placa ?? "Pedido"}: ${revisao.linhas.map((linha) => `${linha.rotulo} de ${linha.de} para ${linha.para}`).join("; ")}. A alteração é gravada agora.`,
+        message: `${revisao.itens
+          .map(({ veiculo, linhas }) => `${veiculo.placa}: ${linhas.map((linha) => `${linha.rotulo} de ${linha.de} para ${linha.para}`).join("; ")}`)
+          .join(". ")}. ${revisao.itens.length > 1 ? "As alterações são gravadas" : "A alteração é gravada"} agora.`,
         confirmLabel: "Aprovar e gravar"
       });
       if (!ok) return;
@@ -151,11 +153,18 @@ function Revisoes({
       {pendentes.map((revisao) => (
         <article key={revisao.id} className={styles.pedido} data-testid="painel-pedido">
           <div className={styles.pedidoTexto}>
-            <strong>{revisao.veiculo ? `${revisao.veiculo.placa} · ${revisao.veiculo.titulo}` : "Sem veículo"}</strong>
-            {revisao.linhas.map((linha) => (
-              <p key={linha.rotulo}>
-                {linha.rotulo}: <s>{linha.de}</s> → <b>{linha.para}</b>
-              </p>
+            {revisao.itens.length > 0 ? null : <strong>Sem veículo</strong>}
+            {revisao.itens.map(({ veiculo, linhas }, indice) => (
+              <div key={`${veiculo.carroId}-${indice}`} data-testid="painel-item">
+                <strong>
+                  {veiculo.placa} · {veiculo.titulo}
+                </strong>
+                {linhas.map((linha) => (
+                  <p key={linha.rotulo}>
+                    {linha.rotulo}: <s>{linha.de}</s> → <b>{linha.para}</b>
+                  </p>
+                ))}
+              </div>
             ))}
             <p className={styles.fraco}>
               {revisao.solicitante ?? "Usuário removido"}, {momento(revisao.criadoEm)}: “{revisao.texto}”
@@ -186,7 +195,7 @@ function Revisoes({
                   {SITUACAO[revisao.situacao]}
                 </span>
                 <span>
-                  {revisao.veiculo ? `${revisao.veiculo.placa}: ` : ""}“{revisao.texto}”
+                  {revisao.itens.length > 0 ? `${Array.from(new Set(revisao.itens.map((item) => item.veiculo.placa))).join(", ")}: ` : ""}“{revisao.texto}”
                   <small>
                     {revisao.solicitante ?? "Usuário removido"} · {momento(revisao.criadoEm)} · {revisao.motivos.map((motivo) => ROTULO_MOTIVO[motivo]).join(", ")}
                     {revisao.decisor ? ` · por ${revisao.decisor}` : ""}

@@ -33,6 +33,20 @@ export const descricaoVeiculoSchema = z.object({
 });
 export type DescricaoVeiculo = z.infer<typeof descricaoVeiculoSchema>;
 
+/** Alterações num pedido só: mais que isto, a pessoa divide. */
+export const MAX_LOTE = 20;
+
+/** Um dado a mudar num veículo, ou em todos os que baterem com a descrição. */
+export const itemPedidoSchema = z.object({
+  veiculo: descricaoVeiculoSchema,
+  carroId: z.string().uuid().nullable(),
+  todos: z.boolean(),
+  campo: z.enum(CAMPOS_ASSISTENTE).nullable(),
+  valor: z.union([z.number(), z.string().trim().max(60), z.boolean()]).nullable(),
+  alvoPreco: z.enum(ALVOS_PRECO).nullable()
+});
+export type ItemPedido = z.infer<typeof itemPedidoSchema>;
+
 export const pedidoSchema = z.object({
   acao: z.enum(["alterar", "confirmar_pendencia", "registrar_envelope", "pendencias", "documentos", "ajuda", "varios"]),
   veiculo: descricaoVeiculoSchema,
@@ -46,6 +60,8 @@ export const pedidoSchema = z.object({
   /** default: aparelho com a versão anterior do app aberta não manda o campo. */
   documento: z.enum(DOCUMENTOS).nullable().default(null),
   observacao: textoOuNull(300),
+  /** "varios": as alterações do lote (vazio = mistura que não se faz de uma vez). */
+  itens: z.array(itemPedidoSchema).max(MAX_LOTE * 2).default([]),
   /** O que foi digitado: vira o motivo na auditoria. */
   texto: z.string().trim().max(300)
 });
@@ -124,7 +140,9 @@ export type PropostaAssistente = {
 };
 
 export type RespostaAssistente =
-  | { tipo: "mensagem"; texto: string }
+  /** semPedido: não virou pedido novo, então o que está em aberto na conversa continua valendo. */
+  | { tipo: "mensagem"; texto: string; semPedido?: boolean }
+  | { tipo: "lote"; texto: string; itens: PropostaAssistente[]; avisos: string[]; confirmar: string }
   | { tipo: "escolher"; texto: string; opcoes: OpcaoAssistente[] }
   | { tipo: "pendencias"; texto: string; pendencias: PendenciasAssistente }
   | { tipo: "arquivos"; titulo: string; texto: string; arquivos: ArquivoAssistente[]; fotos: ArquivoAssistente[]; links: LinkAssistente[] }
@@ -140,4 +158,6 @@ export type ResultadoAssistente = {
   desfazer?: DesfazerPendencia;
   /** Não gravou: está com o administrador. */
   retido?: boolean;
+  /** Gravou só uma parte; o texto diz o que faltou. */
+  parcial?: boolean;
 };

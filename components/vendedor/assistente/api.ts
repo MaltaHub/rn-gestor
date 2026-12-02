@@ -20,6 +20,7 @@ export async function desfazerAssistente(auth: RequestAuth, pendencia: DesfazerP
   return parseEnvelope<{ texto: string }>(await fetchAuthed(`${ROTA}/desfazer`, auth, { method: "POST", body: JSON.stringify({ pendencia }) }));
 }
 
-export async function confirmarAssistente(auth: RequestAuth, acao: AcaoAssistente): Promise<ResultadoAssistente> {
-  return parseEnvelope<ResultadoAssistente>(await fetchAuthed(`${ROTA}/confirmar`, auth, { method: "POST", body: JSON.stringify({ acao }) }));
+export async function confirmarAssistente(auth: RequestAuth, acoes: AcaoAssistente[]): Promise<ResultadoAssistente> {
+  const corpo = acoes.length === 1 ? { acao: acoes[0] } : { acoes };
+  return parseEnvelope<ResultadoAssistente>(await fetchAuthed(`${ROTA}/confirmar`, auth, { method: "POST", body: JSON.stringify(corpo) }));
 }

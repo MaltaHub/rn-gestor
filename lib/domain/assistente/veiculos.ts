@@ -112,7 +112,8 @@ export function temDescricao(descricao: DescricaoVeiculo): boolean {
  */
 export function encontrarVeiculos(
   descricao: DescricaoVeiculo,
-  veiculos: VeiculoAssistente[]
+  veiculos: VeiculoAssistente[],
+  limite = MAX_OPCOES
 ): { exato: boolean; veiculos: VeiculoAssistente[]; total: number } {
   const testes = criterios(descricao);
   const filtrar = () => {
@@ -132,7 +133,7 @@ export function encontrarVeiculos(
   const alvoKm = descricao.km == null ? null : kmDito(descricao.km);
   const distancia = (veiculo: VeiculoAssistente) => (alvoKm == null ? 0 : Math.abs((veiculo.km ?? Number.MAX_SAFE_INTEGER) - alvoKm));
   const ordenados = [...achados].sort((a, b) => distancia(a) - distancia(b) || a.placa.localeCompare(b.placa));
-  return { exato, veiculos: ordenados.slice(0, MAX_OPCOES), total: ordenados.length };
+  return { exato, veiculos: ordenados.slice(0, limite), total: ordenados.length };
 }
 
 export function resumoVeiculo(veiculo: VeiculoAssistente): VeiculoResumo {

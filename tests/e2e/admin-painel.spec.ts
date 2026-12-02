@@ -16,8 +16,16 @@ const pedido = {
   solicitante: "Ana",
   decisor: null,
   decididoEm: null,
-  veiculo: { carroId: "11111111-1111-4111-8111-111111111111", placa: "ABC1D23", titulo: "ONIX 1.0 LT", detalhe: "PRETO" },
-  linhas: [{ rotulo: "Preço de tabela", de: "R$ 42.990,00", para: "R$ 30.000,00" }]
+  itens: [
+    {
+      veiculo: { carroId: "11111111-1111-4111-8111-111111111111", placa: "ABC1D23", titulo: "ONIX 1.0 LT", detalhe: "PRETO" },
+      linhas: [{ rotulo: "Preço de tabela", de: "R$ 42.990,00", para: "R$ 30.000,00" }]
+    },
+    {
+      veiculo: { carroId: "55555555-5555-4555-8555-555555555555", placa: "DEF4G56", titulo: "GOL 1.6", detalhe: "PRATA" },
+      linhas: [{ rotulo: "Local", de: "Loja 1", para: "Galpão" }]
+    }
+  ]
 };
 
 const tentativa = {
@@ -27,8 +35,7 @@ const tentativa = {
   motivos: ["MANIPULACAO"],
   situacao: "RECUSADA",
   solicitante: "Beto",
-  veiculo: null,
-  linhas: []
+  itens: []
 };
 
 const metricas = {
@@ -88,6 +95,8 @@ test("aprovar pede confirmação e só então decide; métricas e tentativa bloq
   const cartao = page.getByTestId("painel-pedido");
   await expect(cartao).toContainText("ABC1D23 · ONIX 1.0 LT", { timeout: 60_000 });
   await expect(cartao).toContainText("R$ 30.000,00");
+  await expect(cartao.getByTestId("painel-item")).toHaveCount(2);
+  await expect(cartao).toContainText("DEF4G56 · GOL 1.6");
   await expect(cartao).toContainText("Preço muda mais de R$ 5.000");
 
   const painel = page.getByTestId("painel-page");

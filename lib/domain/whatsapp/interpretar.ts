@@ -37,14 +37,14 @@ export function normalizarTexto(texto: string): string {
     .trim();
 }
 
-/** Primeira placa válida do texto (aceita "ABC1D23", "abc-1234", "ABC 1D23"). */
-export function extrairPlaca(texto: string): string | null {
+/** Placas válidas do texto, sem repetir (aceita "ABC1D23", "abc-1234", "ABC 1D23"). */
+export function extrairPlacas(texto: string): string[] {
   const candidatos = texto.toUpperCase().match(/\b[A-Z]{3}[\s-]?[0-9][A-Z0-9][0-9]{2}\b/g) ?? [];
-  for (const candidato of candidatos) {
-    const placa = normalizePlaca(candidato);
-    if (isValidPlaca(placa)) return placa;
-  }
-  return null;
+  return Array.from(new Set(candidatos.map((candidato) => normalizePlaca(candidato)).filter(isValidPlaca)));
+}
+
+export function extrairPlaca(texto: string): string | null {
+  return extrairPlacas(texto)[0] ?? null;
 }
 
 function termoDoEstoque(texto: string): string | null {

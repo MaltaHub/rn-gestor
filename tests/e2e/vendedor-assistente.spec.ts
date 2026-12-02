@@ -44,6 +44,24 @@ const propostaPendencia = {
   acao: { tipo: "pendencia_preco", carroId: CARRO, motivo: "", anuncioId: ANUNCIO, para: 40990 }
 };
 
+const propostaLocal = (carroId: string, placa: string) => ({
+  tipo: "proposta",
+  texto: "Confira antes de confirmar:",
+  veiculo: { ...veiculo, carroId, placa },
+  linhas: [{ rotulo: "Local", de: "Loja 1", para: "Galpão" }],
+  avisos: [],
+  confirmar: "Confirmar",
+  acao: { tipo: "local", carroId, motivo: "", para: "Galpão", de: "Loja 1" }
+});
+
+const lote = {
+  tipo: "lote",
+  texto: "3 veículos. Confira e desmarque o que não for:",
+  itens: [propostaLocal(CARRO, "ABC1D23"), propostaLocal(ANUNCIO, "DEF4G56"), propostaLocal("33333333-3333-4333-8333-333333333333", "GHI7J89")],
+  avisos: ["Vários veículos de uma vez: só vale depois que o administrador aprovar."],
+  confirmar: "Enviar para aprovação"
+};
+
 const arquivos = {
   tipo: "arquivos",
   titulo: "ABC1D23 · ONIX 1.0 LT",
@@ -55,7 +73,7 @@ const arquivos = {
 
 type Registro = {
   perguntas: Array<Record<string, unknown>>;
-  confirmados: Array<{ acao: { tipo: string; alvo?: string } }>;
+  confirmados: Array<{ acao: { tipo: string; alvo?: string }; acoes?: Array<{ carroId: string }> }>;
   desfeitos: Array<Record<string, unknown>>;
 };
 
@@ -83,6 +101,8 @@ async function abrir(page: Page, role: DevRole, opcoes: { reter?: boolean } = {}
       const body = route.request().postDataJSON() as Record<string, unknown> & { pedido?: typeof pedido };
       registro.perguntas.push(body);
       if (body.texto === "documentos ABC1D23") return json(arquivos);
+      if (body.texto === "todos no Galpão") return json(lote);
+      if (body.texto === "blablabla") return json({ tipo: "mensagem", texto: "Não entendi esse pedido.", semPedido: true });
       if (body.pedido) return json(propostaPreco);
       return json({
         tipo: "escolher",
@@ -146,6 +166,43 @@ test("preço por texto: pergunta tabela × anúncio, mostra de → para e só gr
   await expect.poll(() => registro.confirmados.map((item) => item.acao.tipo)).toEqual(["preco", "pendencia_preco"]);
   await expect(page.getByTestId("assistente-painel")).toContainText("o anúncio agora está com");
   await expect(lembrete.getByTestId("assistente-pendencia")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByTestId("assistente-confirmar")).toHaveCount(0);
+});
+
+test("vários veículos: desmarca um, envia os outros juntos para o administrador", async ({ page }) => {
+  const registro = await abrir(page, "SECRETARIO", { reter: true });
+  await page.getByTestId("assistente-texto").fill("todos no Galpão");
+  await page.getByTestId("assistente-enviar").click();
+  const cartao = page.getByTestId("assistente-lote");
+  await cartao.getByRole("checkbox").last().uncheck();
+  await expect(cartao.getByTestId("assistente-confirmar")).toHaveText("Enviar para aprovação (2 veículos)");
+  expect(registro.confirmados).toEqual([]);
+  await cartao.getByTestId("assistente-confirmar").click();
+  await expect.poll(() => registro.confirmados.map((item) => item.acoes?.map((acao) => acao.carroId))).toEqual([[CARRO, ANUNCIO]]);
+  await expect(page.getByTestId("assistente-painel")).toContainText("Enviado ao administrador");
+  await expect(page.getByTestId("assistente-confirmar")).toHaveCount(0);
+});
+
+test("novo pedido desabilita o que ficou sem resposta; texto não entendido não derruba nada", async ({ page }) => {
+  await abrir(page, "SECRETARIO");
+  const enviar = async (texto: string) => {
+    await page.getByTestId("assistente-texto").fill(texto);
+    await page.getByTestId("assistente-enviar").click();
+  };
+  await enviar(pedido.texto);
+  const opcao = page.getByTestId("assistente-opcao").first();
+  await expect(opcao).toBeEnabled();
+  await enviar("blablabla");
+  await expect(page.getByTestId("assistente-painel")).toContainText("Não entendi");
+  await expect(opcao).toBeEnabled();
+
+  await enviar("todos no Galpão");
+  await expect(page.getByTestId("assistente-substituida")).toContainText("Não respondido");
+  await expect(opcao).toBeDisabled();
+  await expect(page.getByTestId("assistente-confirmar")).toBeEnabled();
+
+  await enviar("documentos ABC1D23");
+  await expect(page.getByTestId("assistente-substituida")).toHaveCount(2);
   await expect(page.getByTestId("assistente-confirmar")).toHaveCount(0);
 });
 

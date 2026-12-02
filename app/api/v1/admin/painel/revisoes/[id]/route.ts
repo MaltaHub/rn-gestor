@@ -6,6 +6,9 @@ import { apiOk } from "@/lib/api/response";
 import { parseJsonBody } from "@/lib/api/validation";
 import { decidirRevisao } from "@/lib/domain/assistente/confirmar";
 
+/** Um lote grava até 20 alterações, uma por uma. */
+export const maxDuration = 60;
+
 const bodySchema = z.object({ aprovar: z.boolean() }).strict();
 
 // POST { aprovar } -> decide o pedido retido. Aprovar executa na hora; recusar não grava nada.
