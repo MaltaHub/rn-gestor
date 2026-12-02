@@ -9,7 +9,7 @@ const carroId = "11111111-1111-4111-8111-111111111111";
 const userAuthId = "22222222-2222-4222-8222-222222222222";
 
 describe("registrarPosseSchema", () => {
-  it("sem posse = 'esta comigo' (cliente antigo so retirava)", () => {
+  it("sem posse = com o usuario logado (cliente antigo so retirava)", () => {
     const parsed = registrarPosseSchema.safeParse({ carro_id: carroId, item: "envelope" });
     expect(parsed.success && parsed.data.posse).toBe("com_usuario");
   });

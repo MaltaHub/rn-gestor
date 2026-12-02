@@ -49,7 +49,7 @@ const isoDateTime = z
 export const registrarPosseSchema = z.object({
   carro_id: z.string().uuid("carro_id invalido."),
   item: z.enum(ENVELOPE_ITEMS),
-  // Sem posse = "esta comigo" (compat. com o cliente antigo, que so retirava).
+  // Sem posse = com o usuario logado (compat. com o cliente antigo, que so retirava).
   posse: z.enum(ENVELOPE_POSSES).default("com_usuario"),
   observacao: z.string().trim().max(500).optional().nullable(),
   // overrides ADM: posse de outro usuario / hora retroativa
@@ -179,7 +179,7 @@ function writeError(error: { code?: string; message?: string }, code: string, me
 }
 
 /**
- * Empilha uma posse. Usuario comum: "esta comigo" ou "No envelope". ADM: posse de
+ * Empilha uma posse. Usuario comum: com ele mesmo ou "No envelope". ADM: posse de
  * outro usuario e hora retroativa. Repetir a posse atual nao gera linha nova.
  */
 export async function registrarPosse(supabase: Supabase, actor: ActorContext, input: RegistrarPosseInput) {

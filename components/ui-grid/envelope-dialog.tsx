@@ -76,7 +76,7 @@ type EnvelopeDialogProps = {
 
 /**
  * Controle de envelopes em PILHA: cada registro diz com quem o item esta (ou que
- * esta no envelope); vale o ultimo de cada item. "Está comigo" e "No envelope" sao
+ * esta no envelope); vale o ultimo de cada item. "Registrar" e "No envelope" sao
  * os dois botoes do dia a dia; o ADM registra posse de outro usuario e hora retroativa.
  */
 export function EnvelopeDialog({ open, onClose, requestAuth, isAdmin, carros, onNavigateToTable, onChanged }: EnvelopeDialogProps) {
@@ -389,7 +389,7 @@ export function EnvelopeDialog({ open, onClose, requestAuth, isAdmin, carros, on
               disabled={busy || !carroId}
               data-testid="envelope-submit"
             >
-              {isAdmin && admMode && admUserAuthId ? "Registrar com este usuário" : "Está comigo"}
+              Registrar
             </button>
             <button
               type="button"

@@ -33,7 +33,7 @@ export async function GET(req: NextRequest) {
   });
 }
 
-// POST /api/v1/controle-envelopes -> empilha uma posse ("esta comigo" ou "No envelope"; overrides ADM no body).
+// POST /api/v1/controle-envelopes -> empilha uma posse (com o usuario logado ou "No envelope"; overrides ADM no body).
 export async function POST(req: NextRequest) {
   return executeAuthorizedApi(req, "VENDEDOR", async ({ actor, supabase, requestId }) => {
     const body = await req.json().catch(() => null);
