@@ -691,7 +691,7 @@ export async function syncCarroCaracteristicas(params: {
 export type EnvelopeItem = "envelope" | "chave_reserva" | "procuracao";
 export type ObservacaoTipo = "fixo" | "urgente" | "observacao";
 
-/** Posse: com um usuario ou no envelope. Vale a linha mais recente de cada item. */
+/** com_usuario = registro explicado na observacao; no_envelope = guardado. Vale a linha mais recente de cada item. */
 export type EnvelopePosse = "com_usuario" | "no_envelope";
 
 export type EnvelopeRow = {
@@ -719,7 +719,7 @@ export async function registrarPosseEnvelope(params: {
   item: EnvelopeItem;
   posse: EnvelopePosse;
   observacao?: string | null;
-  /** ADM: posse de outro usuario. */
+  /** ADM: quem registrou. */
   usuarioAuthUserId?: string | null;
   /** ADM: data/hora retroativa em ISO 8601. */
   retiradoEm?: string | null;
@@ -736,7 +736,7 @@ export async function registrarPosseEnvelope(params: {
   return parseApi<{ row: EnvelopeRow }>(response);
 }
 
-/** Atalho "No envelope" para o item/veiculo da linha. */
+/** Atalho "Guardado"/"No envelope" para o item/veiculo da linha. */
 export async function noEnvelope(params: { requestAuth: RequestAuth; id: string; retiradoEm?: string | null }) {
   const body = params.retiradoEm ? { retirado_em: params.retiradoEm } : {};
   const response = await fetchAuthed(`/api/v1/controle-envelopes/${params.id}/devolver`, params.requestAuth, {

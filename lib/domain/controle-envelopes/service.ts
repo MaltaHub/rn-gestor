@@ -3,13 +3,14 @@ import { z } from "zod";
 import { describeAudit } from "@/lib/api/audit-context";
 import { type ActorContext, requireRole } from "@/lib/api/auth";
 import { ApiHttpError, databaseRuleMessage } from "@/lib/api/errors";
+import { guardadoLabel } from "@/lib/domain/controle-envelopes/rotulos";
 import type { Database } from "@/lib/supabase/database.types";
 
 type Supabase = SupabaseClient<Database>;
 
 /**
- * Controle de envelopes em PILHA: cada linha e um fato "o item esta com X desde
- * retirado_em" (status com_usuario) ou "esta no envelope" (no_envelope). Vale a
+ * Controle de envelopes em PILHA: cada linha e um registro explicado na observacao
+ * (status com_usuario; o usuario e so quem registrou) ou "guardado" (no_envelope). Vale a
  * linha mais recente de cada veiculo + item (view controle_envelopes_atual).
  * Mudar de posse = empilhar uma linha nova; nada e "fechado".
  */
@@ -37,7 +38,7 @@ export type EnvelopeRow = {
   retirado_em: string;
   created_at: string;
   updated_at: string;
-  /** Nome de quem esta com o item (resolvido no servidor; todo papel ve). */
+  /** Nome de quem registrou (resolvido no servidor; todo papel ve). */
   usuario_nome: string | null;
 };
 
@@ -46,16 +47,21 @@ const isoDateTime = z
   .trim()
   .refine((value) => !Number.isNaN(Date.parse(value)), "data invalida (use ISO 8601).");
 
-export const registrarPosseSchema = z.object({
-  carro_id: z.string().uuid("carro_id invalido."),
-  item: z.enum(ENVELOPE_ITEMS),
-  // Sem posse = com o usuario logado (compat. com o cliente antigo, que so retirava).
-  posse: z.enum(ENVELOPE_POSSES).default("com_usuario"),
-  observacao: z.string().trim().max(500).optional().nullable(),
-  // overrides ADM: posse de outro usuario / hora retroativa
-  usuario_auth_user_id: z.string().uuid().optional().nullable(),
-  retirado_em: isoDateTime.optional().nullable()
-});
+export const registrarPosseSchema = z
+  .object({
+    carro_id: z.string().uuid("carro_id invalido."),
+    item: z.enum(ENVELOPE_ITEMS),
+    // Sem posse = registro explicado na observacao (compat. com o cliente antigo).
+    posse: z.enum(ENVELOPE_POSSES).default("com_usuario"),
+    observacao: z.string().trim().max(500).optional().nullable(),
+    // overrides ADM: quem registrou / hora retroativa
+    usuario_auth_user_id: z.string().uuid().optional().nullable(),
+    retirado_em: isoDateTime.optional().nullable()
+  })
+  .refine((input) => input.posse === "no_envelope" || Boolean(input.observacao), {
+    path: ["observacao"],
+    message: "Explique o registro na observacao."
+  });
 
 export type RegistrarPosseInput = z.infer<typeof registrarPosseSchema>;
 
@@ -86,7 +92,7 @@ function logAndThrow(code: string, message: string, error: unknown): never {
   throw new ApiHttpError(500, code, message);
 }
 
-/** Nome de cada usuario que aparece como dono de uma posse. */
+/** Nome de quem fez cada registro. */
 async function withUserNames(supabase: Supabase, rows: RawRow[]): Promise<EnvelopeRow[]> {
   const ids = Array.from(new Set(rows.map((row) => row.usuario_auth_user_id).filter((id): id is string => Boolean(id))));
   const names = new Map<string, string>();
@@ -167,10 +173,6 @@ export async function procuracaoDisponivel(supabase: Supabase, carroId: string) 
   return documento.data?.estado_transferencia === "PROCURACAO" || (pilha.count ?? 0) > 0;
 }
 
-function describeHolder(row: Pick<EnvelopeRow, "status" | "usuario_nome">) {
-  return row.status === "no_envelope" ? "no envelope" : `com ${row.usuario_nome ?? "um usuário"}`;
-}
-
 function writeError(error: { code?: string; message?: string }, code: string, message: string): never {
   const rule = databaseRuleMessage(error);
   if (rule) throw new ApiHttpError(409, "REGRA", rule);
@@ -179,8 +181,8 @@ function writeError(error: { code?: string; message?: string }, code: string, me
 }
 
 /**
- * Empilha uma posse. Usuario comum: com ele mesmo ou "No envelope". ADM: posse de
- * outro usuario e hora retroativa. Repetir a posse atual nao gera linha nova.
+ * Empilha um registro (explicado na observacao) ou "Guardado"/"No envelope". ADM: quem
+ * registrou e hora retroativa. Repetir "guardado" nao gera linha nova.
  */
 export async function registrarPosse(supabase: Supabase, actor: ActorContext, input: RegistrarPosseInput) {
   if (input.usuario_auth_user_id !== undefined || input.retirado_em != null) {
@@ -198,13 +200,13 @@ export async function registrarPosse(supabase: Supabase, actor: ActorContext, in
         ? input.usuario_auth_user_id
         : actor.authUserId;
 
-  if (!input.retirado_em) {
+  if (input.posse === "no_envelope" && !input.retirado_em) {
     const atual = (await listEstadoAtualByCarro(supabase, input.carro_id)).find((row) => row.item === input.item);
-    if (atual && atual.status === input.posse && (input.posse === "no_envelope" || atual.usuario_auth_user_id === holder)) {
+    if (atual?.status === "no_envelope") {
       throw new ApiHttpError(
         409,
         "ENVELOPE_SEM_MUDANCA",
-        `${ENVELOPE_ITEM_LABEL[input.item]} já está ${describeHolder(atual)}.`,
+        `${ENVELOPE_ITEM_LABEL[input.item]} já está ${guardadoLabel(input.item).toLowerCase()}.`,
         { atual }
       );
     }
@@ -220,16 +222,18 @@ export async function registrarPosse(supabase: Supabase, actor: ActorContext, in
   if (input.retirado_em) insertPayload.retirado_em = input.retirado_em;
 
   describeAudit(
-    input.posse === "no_envelope" ? `${ENVELOPE_ITEM_LABEL[input.item]} no envelope` : `${ENVELOPE_ITEM_LABEL[input.item]} com usuário`
+    input.posse === "no_envelope"
+      ? `${ENVELOPE_ITEM_LABEL[input.item]}: ${guardadoLabel(input.item).toLowerCase()}`
+      : `${ENVELOPE_ITEM_LABEL[input.item]}: registro`
   );
   const { data, error } = await supabase.from("controle_envelopes").insert(insertPayload).select(SELECT_COLUMNS).single();
-  if (error) writeError(error, "ENVELOPE_POSSE_FAILED", "Falha ao registrar a posse.");
+  if (error) writeError(error, "ENVELOPE_POSSE_FAILED", "Falha ao registrar.");
 
   const [row] = await withUserNames(supabase, asRawRows([data]));
   return row;
 }
 
-/** Atalho "No envelope" a partir de uma linha (o item e o veiculo dela). */
+/** Atalho "Guardado"/"No envelope" a partir de uma linha (o item e o veiculo dela). */
 export async function registrarNoEnvelope(supabase: Supabase, actor: ActorContext, id: string, input: NoEnvelopeInput = {}) {
   const { data: linha, error } = await supabase.from("controle_envelopes").select("carro_id,item").eq("id", id).maybeSingle();
   if (error) logAndThrow("ENVELOPE_READ_FAILED", "Falha ao carregar o registro.", error);

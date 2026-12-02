@@ -4,7 +4,7 @@ import { ApiHttpError } from "@/lib/api/errors";
 import { apiOk } from "@/lib/api/response";
 import { noEnvelopeSchema, registrarNoEnvelope } from "@/lib/domain/controle-envelopes/service";
 
-// POST /api/v1/controle-envelopes/:id/devolver -> "No envelope" para o item/veiculo desta linha.
+// POST /api/v1/controle-envelopes/:id/devolver -> "Guardado"/"No envelope" para o item/veiculo desta linha.
 // Body (opcional, ADM): { retirado_em?: iso8601 } (devolvido_em aceito por compatibilidade).
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   return executeAuthorizedApi(req, "VENDEDOR", async ({ actor, supabase, requestId }) => {

@@ -18,6 +18,7 @@ import {
   type EnvelopeRow
 } from "@/components/ui-grid/api";
 import type { RequestAuth, SheetKey } from "@/components/ui-grid/types";
+import { guardadoLabel, situacaoEnvelope } from "@/lib/domain/controle-envelopes/rotulos";
 
 export type CarroOption = { id: string; label: string };
 
@@ -57,11 +58,12 @@ function formatDateTimeBr(value: string | null | undefined): string {
   return Number.isNaN(parsed.getTime()) ? String(value) : parsed.toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
 }
 
-function posseLabel(row: Pick<EnvelopeRow, "status" | "usuario_nome">) {
-  return row.status === "no_envelope" ? "No envelope" : `Com ${row.usuario_nome ?? "usuário"}`;
+function registroMeta(row: Pick<EnvelopeRow, "status" | "usuario_nome" | "retirado_em">) {
+  const autor = row.status === "com_usuario" && row.usuario_nome ? ` · registrado por ${row.usuario_nome}` : "";
+  return `desde ${formatDateTimeBr(row.retirado_em)}${autor}`;
 }
 
-type EditPatch = { usuario_auth_user_id: string; retirado_em: string; status: EnvelopePosse; observacao: string };
+type EditPatch = { item: EnvelopeItem; usuario_auth_user_id: string; retirado_em: string; status: EnvelopePosse; observacao: string };
 
 type EnvelopeDialogProps = {
   open: boolean;
@@ -75,9 +77,9 @@ type EnvelopeDialogProps = {
 };
 
 /**
- * Controle de envelopes em PILHA: cada registro diz com quem o item esta (ou que
- * esta no envelope); vale o ultimo de cada item. "Registrar" e "No envelope" sao
- * os dois botoes do dia a dia; o ADM registra posse de outro usuario e hora retroativa.
+ * Controle de envelopes em PILHA: cada registro e explicado na observacao (o usuario e
+ * so quem registrou); vale o ultimo de cada item. "Guardado" (envelope) / "No envelope"
+ * (demais) some quando o item ja esta la; o ADM escolhe quem registrou e a hora.
  */
 export function EnvelopeDialog({ open, onClose, requestAuth, isAdmin, carros, onNavigateToTable, onChanged }: EnvelopeDialogProps) {
   const [carroLabel, setCarroLabel] = useState("");
@@ -186,6 +188,10 @@ export function EnvelopeDialog({ open, onClose, requestAuth, isAdmin, carros, on
       setError("Selecione um veículo.");
       return;
     }
+    if (posse === "com_usuario" && !obs.trim()) {
+      setError("Explique o registro na observação.");
+      return;
+    }
     const useAdm = isAdmin && admMode;
     void run(async () => {
       await registrarPosseEnvelope({
@@ -199,20 +205,21 @@ export function EnvelopeDialog({ open, onClose, requestAuth, isAdmin, carros, on
       });
       setObs("");
       if (useAdm) setAdmWhen("");
-      await afterWrite(`${ITEM_LABEL[item]}: ${posse === "no_envelope" ? "no envelope" : "posse registrada"}.`);
+      await afterWrite(`${ITEM_LABEL[item]}: ${posse === "no_envelope" ? guardadoLabel(item).toLowerCase() : "registrado"}.`);
     }, "Falha ao registrar.");
   }
 
   function submitNoEnvelope(row: EnvelopeRow) {
     void run(async () => {
       await noEnvelope({ requestAuth, id: row.id });
-      await afterWrite(`${ITEM_LABEL[row.item] ?? row.item}: no envelope.`);
+      await afterWrite(`${ITEM_LABEL[row.item] ?? row.item}: ${guardadoLabel(row.item).toLowerCase()}.`);
     }, "Falha ao registrar.");
   }
 
   function startEdit(row: EnvelopeRow) {
     setEditingRowId(row.id);
     setEditingPatch({
+      item: row.item,
       usuario_auth_user_id: row.usuario_auth_user_id ?? "",
       retirado_em: isoToLocalInput(row.retirado_em),
       status: row.status,
@@ -246,7 +253,7 @@ export function EnvelopeDialog({ open, onClose, requestAuth, isAdmin, carros, on
   async function submitDelete(id: string) {
     const ok = await confirmDialog({
       title: "Apagar este registro de envelope?",
-      message: "A posse anterior volta a valer. Esta ação não pode ser desfeita.",
+      message: "O registro anterior volta a valer. Esta ação não pode ser desfeita.",
       confirmLabel: "Apagar",
       tone: "danger"
     });
@@ -297,7 +304,7 @@ export function EnvelopeDialog({ open, onClose, requestAuth, isAdmin, carros, on
       <div className="vshort-body">
         <div className="vshort-postit-form is-compact vshort-env-form" data-testid="envelope-form">
           <div className="vshort-postit-form-head">
-            <strong>Registrar posse</strong>
+            <strong>Registrar</strong>
           </div>
 
           <div className="vshort-row">
@@ -331,12 +338,12 @@ export function EnvelopeDialog({ open, onClose, requestAuth, isAdmin, carros, on
 
           {carroId && atualDoItem ? (
             <p className="vshort-meta" data-testid="envelope-posse-atual">
-              Agora: <strong>{posseLabel(atualDoItem)}</strong> desde {formatDateTimeBr(atualDoItem.retirado_em)}
+              Agora: <strong>{situacaoEnvelope(atualDoItem)}</strong> · {registroMeta(atualDoItem)}
             </p>
           ) : null}
 
           <label className="vshort-field">
-            <span>Observação (opcional)</span>
+            <span>Observação</span>
             <textarea value={obs} rows={2} data-testid="envelope-obs" onChange={(event) => setObs(event.target.value)} />
           </label>
 
@@ -344,13 +351,13 @@ export function EnvelopeDialog({ open, onClose, requestAuth, isAdmin, carros, on
             <div className="vshort-adm" data-testid="envelope-adm">
               <label className="vshort-adm-toggle">
                 <input type="checkbox" checked={admMode} onChange={(event) => setAdmMode(event.target.checked)} data-testid="envelope-adm-toggle" />
-                <span>Modo administrador — com quem está e quando</span>
+                <span>Modo administrador — quem registrou e quando</span>
               </label>
 
               {admMode ? (
                 <div className="vshort-adm-grid">
                   <label className="vshort-field">
-                    <span>Com quem está</span>
+                    <span>Registrado por</span>
                     <select value={admUserAuthId} onChange={(event) => setAdmUserAuthId(event.target.value)} data-testid="envelope-adm-user">
                       <option value="">— o usuário logado —</option>
                       {admUsers
@@ -391,15 +398,17 @@ export function EnvelopeDialog({ open, onClose, requestAuth, isAdmin, carros, on
             >
               Registrar
             </button>
-            <button
-              type="button"
-              className="vshort-secondary"
-              onClick={() => submitPosse("no_envelope")}
-              disabled={busy || !carroId}
-              data-testid="envelope-no-envelope"
-            >
-              No envelope
-            </button>
+            {atualDoItem?.status !== "no_envelope" ? (
+              <button
+                type="button"
+                className="vshort-secondary"
+                onClick={() => submitPosse("no_envelope")}
+                disabled={busy || !carroId}
+                data-testid="envelope-no-envelope"
+              >
+                {guardadoLabel(item)}
+              </button>
+            ) : null}
           </div>
         </div>
 
@@ -415,7 +424,7 @@ export function EnvelopeDialog({ open, onClose, requestAuth, isAdmin, carros, on
                     <strong>{ITEM_LABEL[row.item] ?? row.item}</strong>
                     <small className="vshort-meta">
                       {" "}
-                      · {posseLabel(row)} · desde {formatDateTimeBr(row.retirado_em)}
+                      · {situacaoEnvelope(row)} · {registroMeta(row)}
                     </small>
                   </span>
                   <div className="vshort-row-actions">
@@ -427,7 +436,7 @@ export function EnvelopeDialog({ open, onClose, requestAuth, isAdmin, carros, on
                         disabled={busy}
                         data-testid={`envelope-devolver-${row.item}`}
                       >
-                        No envelope
+                        {guardadoLabel(row.item)}
                       </button>
                     ) : null}
                     {renderAdmActions(row, "envelope")}
@@ -440,7 +449,7 @@ export function EnvelopeDialog({ open, onClose, requestAuth, isAdmin, carros, on
           <div className="vshort-list" data-testid="envelope-recentes">
             <span className="vshort-list-title">Fora do envelope</span>
             {recentes.length === 0 ? (
-              <p className="vshort-empty">Tudo no envelope. Selecione um veículo para registrar uma posse.</p>
+              <p className="vshort-empty">Tudo guardado. Selecione um veículo para registrar.</p>
             ) : (
               <div className="vshort-list-scroll">
                 {recentes.map((row) => (
@@ -449,7 +458,7 @@ export function EnvelopeDialog({ open, onClose, requestAuth, isAdmin, carros, on
                       <strong>{ITEM_LABEL[row.item] ?? row.item}</strong>
                       <small className="vshort-meta">
                         {" "}
-                        · {carroLabelById.get(row.carro_id) ?? "Veículo"} · {posseLabel(row)} · desde {formatDateTimeBr(row.retirado_em)}
+                        · {carroLabelById.get(row.carro_id) ?? "Veículo"} · {situacaoEnvelope(row)} · {registroMeta(row)}
                       </small>
                     </span>
                     <div className="vshort-row-actions">
@@ -460,7 +469,7 @@ export function EnvelopeDialog({ open, onClose, requestAuth, isAdmin, carros, on
                         disabled={busy}
                         data-testid={`envelope-recente-devolver-${row.id}`}
                       >
-                        No envelope
+                        {guardadoLabel(row.item)}
                       </button>
                       {renderAdmActions(row, "envelope-recente")}
                     </div>
@@ -483,8 +492,8 @@ export function EnvelopeDialog({ open, onClose, requestAuth, isAdmin, carros, on
                     <strong>{ITEM_LABEL[row.item] ?? row.item}</strong>
                     <small className="vshort-meta">
                       {" "}
-                      · {posseLabel(row)} · desde {formatDateTimeBr(row.retirado_em)}
-                      {row.observacao ? ` · ${row.observacao}` : ""}
+                      · {situacaoEnvelope(row)} · {registroMeta(row)}
+                      {row.status === "no_envelope" && row.observacao ? ` · ${row.observacao}` : ""}
                     </small>
                   </span>
                   <div className="vshort-row-actions">{renderAdmActions(row, "envelope-hist")}</div>
@@ -499,17 +508,17 @@ export function EnvelopeDialog({ open, onClose, requestAuth, isAdmin, carros, on
             <span className="vshort-list-title">Editar registro</span>
             <div className="vshort-adm-grid">
               <label className="vshort-field">
-                <span>Posse</span>
+                <span>Situação</span>
                 <select
                   value={editingPatch.status}
                   onChange={(event) => setEditingPatch({ ...editingPatch, status: event.target.value as EnvelopePosse })}
                 >
-                  <option value="com_usuario">Com usuário</option>
-                  <option value="no_envelope">No envelope</option>
+                  <option value="com_usuario">Conforme a observação</option>
+                  <option value="no_envelope">{guardadoLabel(editingPatch.item)}</option>
                 </select>
               </label>
               <label className="vshort-field">
-                <span>Usuário</span>
+                <span>Registrado por</span>
                 <select
                   value={editingPatch.usuario_auth_user_id}
                   disabled={editingPatch.status !== "com_usuario"}

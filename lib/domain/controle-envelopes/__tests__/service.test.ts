@@ -9,9 +9,12 @@ const carroId = "11111111-1111-4111-8111-111111111111";
 const userAuthId = "22222222-2222-4222-8222-222222222222";
 
 describe("registrarPosseSchema", () => {
-  it("sem posse = com o usuario logado (cliente antigo so retirava)", () => {
-    const parsed = registrarPosseSchema.safeParse({ carro_id: carroId, item: "envelope" });
+  it("sem posse = registro, que precisa da observacao", () => {
+    const parsed = registrarPosseSchema.safeParse({ carro_id: carroId, item: "envelope", observacao: "Com o despachante" });
     expect(parsed.success && parsed.data.posse).toBe("com_usuario");
+    for (const observacao of [undefined, null, "   "]) {
+      expect(registrarPosseSchema.safeParse({ carro_id: carroId, item: "envelope", observacao }).success).toBe(false);
+    }
   });
 
   it("aceita No envelope e procuracao", () => {
@@ -31,10 +34,10 @@ describe("registrarPosseSchema", () => {
   });
 
   it("rejeita item, posse, data e usuario invalidos", () => {
-    expect(registrarPosseSchema.safeParse({ carro_id: carroId, item: "boleto" }).success).toBe(false);
-    expect(registrarPosseSchema.safeParse({ carro_id: carroId, item: "envelope", posse: "devolvido" }).success).toBe(false);
-    expect(registrarPosseSchema.safeParse({ carro_id: carroId, item: "envelope", retirado_em: "ontem" }).success).toBe(false);
-    expect(registrarPosseSchema.safeParse({ carro_id: carroId, item: "envelope", usuario_auth_user_id: "kaic" }).success).toBe(false);
+    expect(registrarPosseSchema.safeParse({ carro_id: carroId, item: "boleto", observacao: "x" }).success).toBe(false);
+    expect(registrarPosseSchema.safeParse({ carro_id: carroId, item: "envelope", posse: "devolvido", observacao: "x" }).success).toBe(false);
+    expect(registrarPosseSchema.safeParse({ carro_id: carroId, item: "envelope", observacao: "x", retirado_em: "ontem" }).success).toBe(false);
+    expect(registrarPosseSchema.safeParse({ carro_id: carroId, item: "envelope", observacao: "x", usuario_auth_user_id: "kaic" }).success).toBe(false);
   });
 });
 
