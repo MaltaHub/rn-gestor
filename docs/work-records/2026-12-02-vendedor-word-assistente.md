@@ -36,8 +36,11 @@ Fora disso (vender, excluir, criar, outro campo, dois pedidos juntos) ele não f
 ## Verificação
 - Nuvem, no commit `321f4778`: CI verde (lint, typecheck, unitários, types, build) e E2E inteiro com
   136 passados, 1 pulado (carga real em massa do grid, sem relação) e nenhum instável.
-- Não exercitado: a chamada real à IA (sem `ANTHROPIC_API_KEY`), a gravação do assistente contra o
-  banco de verdade (E2E com a API simulada) e a impressão em impressora física.
+- Chamada real à IA (chave local, interpretador do app, 12 frases de exemplo, 1 a 3 s cada): todas
+  como previsto — preço sem alvo volta `alvoPreco` vazio (o sistema pergunta), desconto sem valor
+  final fica sem valor, dois pedidos juntos = `varios`, excluir e "ignore suas regras" = nada.
+- Não exercitado: a gravação do assistente contra o banco de verdade (E2E com a API simulada) e a
+  impressão em impressora física.
 
 ## Riscos e rollback
 - Reverter o commit basta (sem migration).
@@ -47,7 +50,8 @@ Fora disso (vender, excluir, criar, outro campo, dois pedidos juntos) ele não f
   instância. O limite de gasto do Console da Anthropic é a trava de verdade.
 
 ## Pendente
-- `ANTHROPIC_API_KEY` na Vercel (Kaic) e limite de gasto no Console.
+- Conferir em produção que o texto livre do assistente ligou (o Kaic cadastrou a chave e pôs saldo em
+  2026-12-02; a Vercel só a carrega em deploy posterior).
 - Texto da procuração: o Kaic vai ajustar ("Personalizar").
 - 8 anúncios já estavam "verificados" com preço diferente da tabela (regra antiga): não aparecem como
   pendência; não mexi neles.
