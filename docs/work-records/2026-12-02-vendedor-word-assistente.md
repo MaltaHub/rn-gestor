@@ -16,7 +16,9 @@ confirma as pendências.
 - Impressão: `paginas-impressao.ts` só age com duas folhas ou mais (a de uma folha não muda).
 - Word: `TemplateEditor` no palco; editando, o Word cobre a tarja; ribbon numa linha; zoom automático.
 - Pendência de preço: `confirmarPendenciaAnuncio` grava em `anuncios.valor_anuncio` o preço de tabela
-  do veículo. Continua sendo do VENDEDOR porque o valor nunca vem do cliente.
+  do veículo. Continua sendo do VENDEDOR porque o valor nunca vem do cliente e, abaixo de SECRETARIO,
+  só vale com a pendência aberta (revisão de segurança do mesmo dia: pela API direta dava para
+  "confirmar" um anúncio sem pendência).
 - Assistente: `lib/domain/assistente/**`, `app/api/v1/vendedor/assistente/**`,
   `components/vendedor/assistente/**`. A IA só traduz o texto; veículo, valores, cargo e gravação são
   do código. Sem tabela nova e sem memória no servidor. `lib/api/claude.ts` é comum com o bot.

@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { describeAudit } from "@/lib/api/audit-context";
 import type { ActorContext } from "@/lib/api/auth";
 import { ApiHttpError } from "@/lib/api/errors";
+import { hasRequiredRole } from "@/lib/domain/access";
 import { ANUNCIO_INSIGHT_CODE, isAnuncioInsightCode, type AnuncioInsightCode } from "@/lib/domain/anuncios-insights";
 import { updateAnuncio } from "@/lib/domain/anuncios/service";
 import type { Database } from "@/lib/supabase/database.types";
@@ -34,7 +35,8 @@ export type PendenciaAnuncioConfirmada = {
 /**
  * Confirmar a pendência = "já fiz no anúncio de verdade". Para ATUALIZAR_ANUNCIO, o preço
  * gravado em `anuncios` passa a ser o de tabela do veículo (`carros.preco_original`), lido
- * AQUI: o cliente nunca manda o valor. As demais só registram a verificação.
+ * AQUI: o cliente nunca manda o valor. As demais só registram a verificação. Quem não edita
+ * anúncio (abaixo de SECRETARIO) só muda o preço com a pendência aberta de verdade.
  */
 export async function confirmarPendenciaAnuncio(input: ConfirmarPendenciaAnuncioInput): Promise<PendenciaAnuncioConfirmada> {
   const { supabase, actor, anuncioId, code, precoEsperado } = input;
@@ -59,6 +61,7 @@ export async function confirmarPendenciaAnuncio(input: ConfirmarPendenciaAnuncio
     if (precoEsperado != null && precoEsperado !== precoTabela) {
       throw new ApiHttpError(409, "PRECO_MUDOU", "O preço de tabela mudou. Confira o novo valor e confirme de novo.");
     }
+    if (!hasRequiredRole(actor.role, "SECRETARIO")) await exigirPendenciaAberta(supabase, anuncioId);
     describeAudit(CONTEXTO_PRECO_CONFIRMADO);
     await updateAnuncio({
       supabase,
@@ -82,4 +85,18 @@ export async function confirmarPendenciaAnuncio(input: ConfirmarPendenciaAnuncio
   }
 
   return { verified: true, id: anuncioId, code, valorAnterior, valorNovo };
+}
+
+async function exigirPendenciaAberta(supabase: DomainSupabase, anuncioId: string) {
+  const { data, error } = await supabase
+    .from("anuncios_operational_insights")
+    .select("anuncio_id")
+    .eq("anuncio_id", anuncioId)
+    .eq("insight_code", ANUNCIO_INSIGHT_CODE.ATUALIZAR_ANUNCIO)
+    .maybeSingle();
+  if (error) {
+    console.error("[PENDENCIA_READ_FAILED]", { anuncioId, error });
+    throw new ApiHttpError(500, "PENDENCIA_READ_FAILED", "Falha ao conferir a pendência.");
+  }
+  if (!data) throw new ApiHttpError(409, "PENDENCIA_FECHADA", "Esse anúncio não tem pendência de preço aberta.");
 }
