@@ -2,7 +2,8 @@ import { expect, test, type Page, type Route } from "@playwright/test";
 import { buildDevActor, signInAsDevRole, type DevRole } from "./helpers/auth";
 
 // Assistente do /vendedor com a API mockada: o selo lembra as pendências, o pedido por texto
-// pergunta o que falta (tabela × anúncio), mostra "de → para" e só grava no Confirmar.
+// pergunta o que falta (tabela × anúncio), mostra "de → para" e só grava no Confirmar. O painel é
+// solto (não bloqueia a página, acompanha entre telas) e a pendência se desconfirma no mesmo botão.
 
 const CARRO = "11111111-1111-4111-8111-111111111111";
 const ANUNCIO = "22222222-2222-4222-8222-222222222222";
@@ -17,6 +18,7 @@ const pedido = {
   alvoPreco: null,
   pendencia: null,
   itemEnvelope: null,
+  documento: null,
   observacao: null,
   texto: "altere o ônix preto 30km para 40.990"
 };
@@ -33,18 +35,33 @@ const propostaPreco = {
 
 const propostaPendencia = {
   tipo: "proposta",
-  texto: "Lembrete: o anúncio ficou diferente da tabela.",
+  texto: "Você vai confirmar uma PENDÊNCIA: o preço já foi trocado no anúncio de verdade.",
+  contextos: [{ onde: "Tabela", texto: "zap robertinho", autor: "Ana", quando: "2026-12-01T12:00:00Z" }],
   veiculo,
   linhas: [{ rotulo: "Preço do anúncio", de: "R$ 42.990,00", para: "R$ 40.990,00" }],
   avisos: [],
-  confirmar: "Sim, já troquei",
+  confirmar: "Confirmar pendência",
   acao: { tipo: "pendencia_preco", carroId: CARRO, motivo: "", anuncioId: ANUNCIO, para: 40990 }
 };
 
-type Registro = { perguntas: Array<Record<string, unknown>>; confirmados: Array<{ acao: { tipo: string; alvo?: string } }> };
+const arquivos = {
+  tipo: "arquivos",
+  titulo: "ABC1D23 · ONIX 1.0 LT",
+  texto: "Documentos · ABC1D23 · ONIX 1.0 LT",
+  arquivos: [{ id: "a1", nome: "crlv_virado_abc1d23.pdf", rotulo: "CRLV VIRADO", abrirUrl: "https://s.test/abrir", baixarUrl: "https://s.test/baixar" }],
+  fotos: [],
+  links: [{ rotulo: "Galeria de fotos", detalhe: "Link fixo", url: "/galeria/token-de-teste", compartilhavel: true }]
+};
+
+type Registro = {
+  perguntas: Array<Record<string, unknown>>;
+  confirmados: Array<{ acao: { tipo: string; alvo?: string } }>;
+  desfeitos: Array<Record<string, unknown>>;
+};
 
 async function abrir(page: Page, role: DevRole, opcoes: { reter?: boolean } = {}): Promise<Registro> {
-  const registro: Registro = { perguntas: [], confirmados: [] };
+  const registro: Registro = { perguntas: [], confirmados: [], desfeitos: [] };
+  let precoPendente = true;
   await page.route("**/api/v1/**", async (route: Route) => {
     const url = new URL(route.request().url());
     const post = route.request().method() === "POST";
@@ -56,7 +73,7 @@ async function abrir(page: Page, role: DevRole, opcoes: { reter?: boolean } = {}
         iaDisponivel: true,
         podeAlterarVeiculo: role !== "VENDEDOR",
         pendencias: {
-          precos: [{ veiculo, anuncioId: ANUNCIO, de: 42990, para: 40990 }],
+          precos: precoPendente ? [{ veiculo, anuncioId: ANUNCIO, de: 42990, para: 40990, contextos: propostaPendencia.contextos }] : [],
           fotos: [{ veiculo }],
           envelopes: [{ veiculo, item: "envelope", itemLabel: "Envelope", situacao: "com o despachante", desde: "2026-12-01T12:00:00Z", usuario: "Ana" }]
         }
@@ -65,7 +82,7 @@ async function abrir(page: Page, role: DevRole, opcoes: { reter?: boolean } = {}
     if (url.pathname === "/api/v1/vendedor/assistente") {
       const body = route.request().postDataJSON() as Record<string, unknown> & { pedido?: typeof pedido };
       registro.perguntas.push(body);
-      if (body.pedido?.acao === "confirmar_pendencia") return json(propostaPendencia);
+      if (body.texto === "documentos ABC1D23") return json(arquivos);
       if (body.pedido) return json(propostaPreco);
       return json({
         tipo: "escolher",
@@ -79,12 +96,19 @@ async function abrir(page: Page, role: DevRole, opcoes: { reter?: boolean } = {}
     if (url.pathname === "/api/v1/vendedor/assistente/confirmar") {
       const body = route.request().postDataJSON() as Registro["confirmados"][number];
       registro.confirmados.push(body);
-      if (opcoes.reter) return json({ texto: "Enviado ao administrador para aprovação: preço muda mais de R$ 5.000. Nada foi alterado ainda.", proximo: null });
-      return json(
-        body.acao.tipo === "preco"
-          ? { texto: "Pronto: ABC1D23 com R$ 40.990,00 (tabela).", proximo: propostaPendencia }
-          : { texto: "Pronto: o anúncio agora está com R$ 40.990,00.", proximo: null }
-      );
+      if (opcoes.reter) return json({ texto: "Enviado ao administrador para aprovação: preço muda mais de R$ 5.000. Nada foi alterado ainda.", proximo: null, retido: true });
+      if (body.acao.tipo === "preco") return json({ texto: "Pronto: ABC1D23 com R$ 40.990,00 (tabela).", proximo: propostaPendencia });
+      precoPendente = false;
+      return json({
+        texto: "Pendência confirmada: o anúncio agora está com R$ 40.990,00.",
+        proximo: null,
+        desfazer: { tipo: "pendencia_preco", carroId: CARRO, anuncioId: ANUNCIO }
+      });
+    }
+    if (url.pathname === "/api/v1/vendedor/assistente/desfazer") {
+      registro.desfeitos.push(route.request().postDataJSON() as Record<string, unknown>);
+      precoPendente = true;
+      return json({ texto: "Pendência desconfirmada: o anúncio voltou para R$ 42.990,00." });
     }
     return json({});
   });
@@ -114,10 +138,14 @@ test("preço por texto: pergunta tabela × anúncio, mostra de → para e só gr
   await expect.poll(() => registro.confirmados.map((item) => item.acao.tipo)).toEqual(["preco"]);
   await expect(page.getByTestId("assistente-painel")).toContainText("Pronto: ABC1D23");
 
-  // O lembrete do anúncio já vem com a confirmação pronta.
-  await page.getByRole("button", { name: "Sim, já troquei" }).click();
+  // O lembrete do anúncio já vem com a confirmação pronta, com o contexto do preço.
+  const lembrete = page.getByTestId("assistente-proposta").last();
+  await expect(lembrete).toContainText("PENDÊNCIA");
+  await expect(lembrete.getByTestId("assistente-contexto")).toContainText("zap robertinho");
+  await lembrete.getByTestId("assistente-pendencia").click();
   await expect.poll(() => registro.confirmados.map((item) => item.acao.tipo)).toEqual(["preco", "pendencia_preco"]);
   await expect(page.getByTestId("assistente-painel")).toContainText("o anúncio agora está com");
+  await expect(lembrete.getByTestId("assistente-pendencia")).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByTestId("assistente-confirmar")).toHaveCount(0);
 });
 
@@ -131,19 +159,63 @@ test("pedido retido: a resposta diz que foi ao administrador e não sobra nada p
   await expect(page.getByTestId("assistente-painel")).toContainText("Enviado ao administrador");
   await expect(page.getByTestId("assistente-painel")).toContainText("Nada foi alterado ainda");
   await expect(page.getByTestId("assistente-confirmar")).toHaveCount(0);
+
+  await page.getByTestId("assistente-grupo-precos").locator("summary").click();
+  await page.getByTestId("assistente-grupo-precos").getByTestId("assistente-pendencia").click();
+  await expect(page.getByTestId("assistente-grupo-precos")).toContainText("Com o administrador");
 });
 
-test("pendência pela lista: cancelar não grava; confirmar grava uma vez", async ({ page }) => {
+test("pendência pela lista: um toque confirma, outro desconfirma; mostra o contexto do preço", async ({ page }) => {
   const registro = await abrir(page, "VENDEDOR");
   await expect(page.getByTestId("assistente-painel")).toContainText("preço e dados do veículo são com o secretário ou o gerente");
-  await page.getByTestId("assistente-grupo-precos").locator("summary").click();
-  await page.getByRole("button", { name: "Já troquei", exact: true }).click();
-  await page.getByTestId("assistente-cancelar").click();
-  await expect(page.getByTestId("assistente-painel")).toContainText("Nada foi alterado");
-  expect(registro.confirmados).toEqual([]);
+  const grupo = page.getByTestId("assistente-grupo-precos");
+  await grupo.locator("summary").click();
+  await expect(grupo.getByTestId("assistente-contexto")).toContainText("zap robertinho");
+  const botao = grupo.getByTestId("assistente-pendencia");
+  await expect(botao).toHaveText("Confirmar pendência");
 
-  await page.getByRole("button", { name: "Já troquei", exact: true }).click();
-  await page.getByTestId("assistente-confirmar").click();
-  await expect.poll(() => registro.confirmados.length).toBe(1);
-  expect(registro.confirmados[0].acao).toEqual(propostaPendencia.acao);
+  await botao.click();
+  await expect(botao).toContainText("toque para desconfirmar");
+  expect(registro.confirmados.map((item) => item.acao)).toEqual([propostaPendencia.acao]);
+  await expect(page.getByTestId("assistente-selo")).toHaveText("2");
+
+  await botao.click();
+  await expect(botao).toHaveText("Confirmar pendência");
+  expect(registro.desfeitos).toEqual([{ pendencia: { tipo: "pendencia_preco", carroId: CARRO, anuncioId: ANUNCIO } }]);
+  await expect(page.getByTestId("assistente-selo")).toHaveText("3");
+});
+
+test("painel solto: a página segue usável e a conversa acompanha entre as telas", async ({ page }) => {
+  await abrir(page, "VENDEDOR");
+  await expect(page.getByTestId("assistente-painel")).toHaveAttribute("aria-modal", "false");
+  await page.getByTestId("assistente-texto").fill("documentos ABC1D23");
+  await page.getByTestId("assistente-enviar").click();
+  await expect(page.getByTestId("assistente-arquivos")).toBeVisible();
+
+  const busca = page.getByPlaceholder("Buscar por placa, modelo ou chassi...");
+  await busca.fill("onix");
+  await expect(busca).toHaveValue("onix");
+  await page.getByRole("link", { name: "Vender", exact: true }).click();
+  await page.waitForURL("**/vendedor/vender**", { timeout: 60_000 });
+  await expect(page.getByTestId("assistente-arquivos")).toContainText("CRLV VIRADO");
+
+  await page.getByTestId("floating-minimize").click();
+  await expect(page.getByTestId("assistente-texto")).toBeHidden();
+  await page.getByTestId("floating-minimize").click();
+  await page.getByTestId("assistente-fechar").click();
+  await expect(page.getByTestId("assistente-painel")).toHaveCount(0);
+  await page.getByTestId("assistente-abrir").click();
+  await expect(page.getByTestId("assistente-arquivos")).toContainText("CRLV VIRADO");
+});
+
+test("documentos e links: baixar e copiar direto da conversa", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await abrir(page, "VENDEDOR");
+  await page.getByTestId("assistente-texto").fill("documentos ABC1D23");
+  await page.getByTestId("assistente-enviar").click();
+  const resposta = page.getByTestId("assistente-arquivos");
+  await expect(resposta.getByTestId("assistente-baixar")).toHaveAttribute("href", "https://s.test/baixar");
+  await resposta.getByTestId("assistente-copiar").last().click();
+  await expect(resposta.getByTestId("assistente-copiar").last()).toHaveText("Copiado");
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/^http.*\/galeria\/token-de-teste$/);
 });

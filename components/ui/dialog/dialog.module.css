@@ -68,6 +68,62 @@
   box-shadow: 0 1px 2px rgba(16, 24, 40, 0.05);
 }
 
+/* Solto num canto (assistente): acima das barras do app, abaixo de qualquer diálogo. */
+.floating {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 900;
+  width: min(420px, calc(100vw - 16px));
+  height: min(640px, calc(100dvh - 40px));
+}
+
+.floating .head {
+  flex-wrap: nowrap;
+  cursor: move;
+  touch-action: none;
+  user-select: none;
+}
+
+.floating[data-minimized] {
+  height: auto;
+}
+
+.floating[data-minimized] > :not(.head) {
+  display: none;
+}
+
+.floating[data-minimized] .head {
+  border-bottom: 0;
+}
+
+.floating[data-minimized] .subtitle {
+  display: none;
+}
+
+@media (max-width: 720px) {
+  /* Celular: metade de baixo, acima das abas; a tela de cima continua livre. */
+  .dialog.floating {
+    inset: auto 8px calc(66px + env(safe-area-inset-bottom)) 8px !important;
+    width: auto;
+    height: min(56dvh, 520px);
+    border-bottom: 1px solid var(--dlg-border);
+    border-radius: 14px;
+  }
+
+  .dialog.floating[data-minimized] {
+    height: auto;
+  }
+
+  .dialog.floating .foot .btn {
+    flex: none;
+  }
+
+  .floating .head {
+    cursor: default;
+  }
+}
+
 /* Divisor arrastável entre o conteúdo e o painel acoplado. */
 .dockHandle {
   flex: none;

@@ -1,6 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import type { ActorContext } from "@/lib/api/auth";
 import {
   atualizarEnvelopeSchema,
+  desfazerGuardado,
   noEnvelopeSchema,
   registrarPosseSchema
 } from "@/lib/domain/controle-envelopes/service";
@@ -65,5 +67,53 @@ describe("atualizarEnvelopeSchema", () => {
   it("rejeita patch vazio e status antigo", () => {
     expect(atualizarEnvelopeSchema.safeParse({}).success).toBe(false);
     expect(atualizarEnvelopeSchema.safeParse({ status: "devolvido" }).success).toBe(false);
+  });
+});
+
+describe("desfazerGuardado", () => {
+  const actor: ActorContext = { authUserId: "a", role: "VENDEDOR", status: "APROVADO", userId: "u", userName: "Teste", userEmail: null };
+  const agora = () => new Date().toISOString();
+
+  function banco(pilha: Array<{ id: string; status: string; created_at: string }>, autor: string | null = "u") {
+    const apagado = vi.fn();
+    const supabase = {
+      from: (tabela: string) => {
+        const consulta = {
+          select: () => consulta,
+          eq: () => consulta,
+          order: () => consulta,
+          limit: () => Object.assign(Promise.resolve({ data: pilha.slice(0, 2), error: null }), consulta),
+          maybeSingle: async () => ({ data: { autor_usuario_id: autor }, error: null }),
+          delete: () => ({
+            eq: async (_coluna: string, id: string) => {
+              apagado(tabela, id);
+              return { error: null };
+            }
+          })
+        };
+        return consulta;
+      }
+    } as never;
+    return { supabase, apagado };
+  }
+  const antes = { id: "antes", status: "com_usuario", created_at: "2026-11-01T10:00:00Z" };
+  const pedido = { carroId, item: "envelope" as const, origem: "pelo assistente" };
+
+  it("tira a linha que a própria pessoa registrou", async () => {
+    const { supabase, apagado } = banco([{ id: "nova", status: "no_envelope", created_at: agora() }, antes]);
+    await desfazerGuardado(supabase, actor, pedido);
+    expect(apagado).toHaveBeenCalledWith("controle_envelopes", "nova");
+  });
+
+  it.each([
+    ["de outra pessoa", [{ id: "nova", status: "no_envelope", created_at: agora() }, antes], "outro"],
+    ["automático (sem autor)", [{ id: "nova", status: "no_envelope", created_at: agora() }, antes], null],
+    ["de mais de 24 horas", [{ id: "nova", status: "no_envelope", created_at: "2026-11-02T10:00:00Z" }, antes], "u"],
+    ["já mudou depois", [{ id: "nova", status: "com_usuario", created_at: agora() }, antes], "u"],
+    ["sem nada antes", [{ id: "nova", status: "no_envelope", created_at: agora() }], "u"]
+  ])("%s: recusa sem apagar", async (_caso, pilha, autor) => {
+    const { supabase, apagado } = banco(pilha, autor);
+    await expect(desfazerGuardado(supabase, actor, pedido)).rejects.toMatchObject({ status: 409 });
+    expect(apagado).not.toHaveBeenCalled();
   });
 });

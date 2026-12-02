@@ -134,6 +134,126 @@
   flex: none;
 }
 
+/* Confirmada: o mesmo botão volta atrás. */
+button.confirmada,
+button.confirmada:hover:not(:disabled) {
+  height: auto;
+  padding-block: 5px;
+  line-height: 1.25;
+  border-color: #75e0a7;
+  background: #ecfdf3;
+  color: #067647;
+  text-align: left;
+}
+
+.confirmada small {
+  display: block;
+  color: #067647;
+  font-size: 0.7rem;
+  font-weight: 400;
+}
+
+.retida {
+  flex: none;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: #fef0c7;
+  color: #93370d;
+  font-size: 0.76rem;
+  font-weight: 600;
+}
+
+.nota {
+  margin: 0;
+  padding: 0 12px 8px;
+  color: #667085;
+  font-size: 0.76rem;
+  line-height: 1.4;
+}
+
+.assistente > .nota {
+  padding: 6px 0 0;
+}
+
+/* Motivo registrado na mudança do preço. */
+.contexto {
+  margin: 4px 0 0;
+  padding-left: 8px;
+  border-left: 2px solid #d0d5dd;
+  color: #475467;
+  font-size: 0.8rem;
+  overflow-wrap: anywhere;
+}
+
+.contexto small {
+  display: block;
+  color: #667085;
+  font-size: 0.74rem;
+}
+
+.etiqueta {
+  align-self: flex-start;
+  padding: 1px 8px;
+  border-radius: 6px;
+  background: #fef0c7;
+  color: #93370d;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.cartao[data-pendencia] {
+  border-color: #fedf89;
+}
+
+/* ------------------------------------------------- documentos e links */
+.arquivo {
+  margin-top: 6px;
+  padding: 9px 12px;
+  border: 1px solid #e3e8ef;
+  border-radius: 10px;
+  background: #fff;
+}
+
+.arquivo strong,
+.arquivo small {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.arquivo small {
+  color: #667085;
+  font-size: 0.76rem;
+}
+
+.acoesArquivo {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.acaoArquivo {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 32px;
+  padding: 0 10px;
+  border: 1px solid #d0d5dd;
+  border-radius: 8px;
+  background: #fff;
+  color: #344054;
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.acaoArquivo:hover {
+  border-color: #84adff;
+  background: #f5f8ff;
+}
+
 .mais {
   width: 100%;
   padding: 8px;

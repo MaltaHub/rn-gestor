@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { contextosDoVeiculo, type LinhaContexto } from "@/lib/domain/assistente/contextos";
+import { documentoPorRegra } from "@/lib/domain/assistente/documentos";
 import { PEDIDO_VAZIO, dentroDoLimite, interpretarPorRegra, pedidoDaSaida } from "@/lib/domain/assistente/interpretar";
 import {
   cargoPermite,
@@ -8,7 +10,7 @@ import {
   proporRegistroEnvelope,
   textoPendencias
 } from "@/lib/domain/assistente/propostas";
-import { acaoSchema, type Pedido } from "@/lib/domain/assistente/tipos";
+import { acaoSchema, desfazerSchema, pedidoSchema, type Pedido } from "@/lib/domain/assistente/tipos";
 import { encontrarVeiculos, type VeiculoAssistente } from "@/lib/domain/assistente/veiculos";
 
 const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
@@ -29,6 +31,7 @@ function carro(n: number, dados: Partial<VeiculoAssistente>): VeiculoAssistente 
     anoIpvaPago: 2025,
     temFotos: true,
     vitrine: true,
+    estadoVenda: "DISPONÍVEL",
     anuncio: { id: uuid(90 + n), valor: 42990 },
     ...dados
   };
@@ -133,6 +136,40 @@ describe("pendências", () => {
     expect(resposta.tipo === "proposta" && resposta.acao).toMatchObject({ tipo: "pendencia_preco", anuncioId: ONIX_30.anuncio?.id, para: 40990 });
   });
 
+  it("diz que é pendência e leva o contexto do preço divergente", () => {
+    const contextos = [{ onde: "Tabela" as const, texto: "zap robertinho", autor: "Ana", quando: "2026-12-01T12:00:00Z" }];
+    const resposta = proporPendenciaPreco({ ...ONIX_30, preco: 40990 }, "", contextos);
+    expect(resposta).toMatchObject({ tipo: "proposta", confirmar: "Confirmar pendência", contextos, texto: expect.stringContaining("PENDÊNCIA") });
+  });
+
+  it("contexto: só o do valor que está valendo, o mais novo e escrito por gente", () => {
+    const linha = (dados: Partial<LinhaContexto>): LinhaContexto => ({
+      table_name: "carros",
+      row_id: ONIX_30.id,
+      new_value: 42990,
+      context: "promoção",
+      created_at: "2026-12-01T12:00:00Z",
+      autor: { nome: "Ana" },
+      ...dados
+    });
+    const contextos = contextosDoVeiculo(ONIX_30, [
+      linha({}),
+      linha({ context: "zap robertinho", created_at: "2026-12-02T12:00:00Z" }),
+      linha({ context: "valor antigo", new_value: 45990, created_at: "2026-12-02T13:00:00Z" }),
+      linha({ context: ".", created_at: "2026-12-02T14:00:00Z" }),
+      linha({ row_id: ONIX_80.id, context: "outro carro", created_at: "2026-12-02T13:00:00Z" }),
+      linha({ table_name: "anuncios", row_id: uuid(91), context: "Pendência confirmada: anúncio atualizado para o preço de tabela" })
+    ]);
+    expect(contextos).toEqual([{ onde: "Tabela", texto: "zap robertinho", autor: "Ana", quando: "2026-12-02T12:00:00Z" }]);
+    expect(contextosDoVeiculo(TCROSS, [])).toEqual([]);
+  });
+
+  it("desfazer nunca aceita valor vindo da tela", () => {
+    const pedidoDeDesfazer = desfazerSchema.parse({ tipo: "pendencia_preco", carroId: ONIX_30.id, anuncioId: uuid(91), para: 1 });
+    expect(pedidoDeDesfazer).not.toHaveProperty("para");
+    expect(desfazerSchema.safeParse({ tipo: "preco", carroId: ONIX_30.id, para: 1 }).success).toBe(false);
+  });
+
   it("registro de envelope exige o item e onde está", () => {
     expect(proporRegistroEnvelope(pedido({ acao: "registrar_envelope", itemEnvelope: "envelope" }), ONIX_30, "Guardado").tipo).toBe("mensagem");
     const completo = proporRegistroEnvelope(pedido({ acao: "registrar_envelope", itemEnvelope: "envelope", observacao: "com o despachante" }), ONIX_30, "Guardado");
@@ -161,6 +198,7 @@ describe("texto → pedido", () => {
     alvo_preco: null,
     pendencia: null,
     item_envelope: null,
+    documento: null,
     observacao: null
   };
 
@@ -175,6 +213,34 @@ describe("texto → pedido", () => {
     expect(pedidoDaSaida(envelope, "o HB20 foi para o Galpão")).toBeNull();
     expect(pedidoDaSaida(envelope, "o envelope do HB20 foi para o Galpão")).toMatchObject({ acao: "registrar_envelope" });
     expect(pedidoDaSaida({ ...saida, veiculo_km: -5 }, "x")).toBeNull();
+  });
+
+  it("documento: a IA só diz qual; com a placa, nem passa pela IA", () => {
+    const documento = { ...saida, acao: "documentos" as const, campo: null, valor_numero: null };
+    expect(pedidoDaSaida({ ...documento, documento: "pericia" }, "me manda o laudo do onix preto")).toMatchObject({ acao: "documentos", documento: "pericia" });
+    expect(pedidoDaSaida(documento, "documentos do onix preto")).toMatchObject({ documento: "todos" });
+    expect(pedidoDaSaida({ ...saida, documento: "crlv" }, "altere")).toMatchObject({ acao: "alterar", documento: null });
+    expect(interpretarPorRegra("CRLV ABC1D23")).toMatchObject({ acao: "documentos", documento: "crlv", veiculo: { placa: "ABC1D23" } });
+  });
+
+  it.each([
+    ["documentos ABC1D23", "todos"],
+    ["me manda o laudo do ABC-1D23", "pericia"],
+    ["nota ABC1D23", "nota_entrada"],
+    ["nota de saída ABC1D23", "nota_saida"],
+    ["fotos ABC1D23", "fotos"]
+  ])("%s → %s, sem IA", (texto, documento) => {
+    expect(documentoPorRegra(texto)).toEqual({ documento, placa: "ABC1D23" });
+  });
+
+  it.each(["já tirei as fotos do ABC1D23", "crlv do onix preto", "altere o ABC1D23 para 40.990", "fotos prontas ABC1D23"])("%s não é pedido de documento por regra", (texto) => {
+    expect(documentoPorRegra(texto)).toBeNull();
+  });
+
+  it("app aberto na versão anterior não manda `documento`", () => {
+    const antigo: Partial<Pedido> = pedido({ acao: "pendencias" });
+    delete antigo.documento;
+    expect(pedidoSchema.parse(antigo).documento).toBeNull();
   });
 
   it("o trivial não gasta IA e há um freio por pessoa", () => {

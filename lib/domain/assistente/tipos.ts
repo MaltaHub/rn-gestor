@@ -16,6 +16,10 @@ export type AlvoPreco = (typeof ALVOS_PRECO)[number];
 export const PENDENCIAS = ["preco_anuncio", "fotos", "envelope"] as const;
 export type TipoPendencia = (typeof PENDENCIAS)[number];
 
+/** O que pode ser pedido para baixar ou compartilhar. "todos" = a pasta de documentos. */
+export const DOCUMENTOS = ["todos", "crlv", "nota_entrada", "nota_saida", "pericia", "procuracao", "fotos", "catalogo"] as const;
+export type DocumentoPedido = (typeof DOCUMENTOS)[number];
+
 const textoOuNull = (max: number) => z.string().trim().max(max).nullable();
 
 /** O que a pessoa disse para ACHAR o veículo. */
@@ -30,7 +34,7 @@ export const descricaoVeiculoSchema = z.object({
 export type DescricaoVeiculo = z.infer<typeof descricaoVeiculoSchema>;
 
 export const pedidoSchema = z.object({
-  acao: z.enum(["alterar", "confirmar_pendencia", "registrar_envelope", "pendencias", "ajuda", "varios"]),
+  acao: z.enum(["alterar", "confirmar_pendencia", "registrar_envelope", "pendencias", "documentos", "ajuda", "varios"]),
   veiculo: descricaoVeiculoSchema,
   /** Veículo já escolhido pela pessoa (vence a descrição). */
   carroId: z.string().uuid().nullable(),
@@ -39,6 +43,8 @@ export const pedidoSchema = z.object({
   alvoPreco: z.enum(ALVOS_PRECO).nullable(),
   pendencia: z.enum(PENDENCIAS).nullable(),
   itemEnvelope: z.enum(ENVELOPE_ITEMS).nullable(),
+  /** default: aparelho com a versão anterior do app aberta não manda o campo. */
+  documento: z.enum(DOCUMENTOS).nullable().default(null),
   observacao: textoOuNull(300),
   /** O que foi digitado: vira o motivo na auditoria. */
   texto: z.string().trim().max(300)
@@ -70,14 +76,29 @@ export const acaoSchema = z.discriminatedUnion("tipo", [
 ]);
 export type AcaoAssistente = z.infer<typeof acaoSchema>;
 
+/** O que dá para desconfirmar (ver `desfazer.ts`). Nenhum valor vem daqui. */
+export const desfazerSchema = z.discriminatedUnion("tipo", [
+  z.object({ tipo: z.literal("pendencia_preco"), carroId: z.string().uuid(), anuncioId: z.string().uuid() }),
+  z.object({ tipo: z.literal("pendencia_envelope"), carroId: z.string().uuid(), item: z.enum(ENVELOPE_ITEMS) })
+]);
+export type DesfazerPendencia = z.infer<typeof desfazerSchema>;
+
 export type VeiculoResumo = { carroId: string; placa: string; titulo: string; detalhe: string };
 
 export type OpcaoAssistente = { label: string; detalhe: string | null; pedido: Pedido };
 
 export type LinhaProposta = { rotulo: string; de: string; para: string };
 
+/** Motivo registrado para o preço que está valendo (tabela ou anúncio). */
+export type ContextoPreco = { onde: "Tabela" | "Anúncio"; texto: string; autor: string | null; quando: string };
+
+export type ArquivoAssistente = { id: string; nome: string; rotulo: string; abrirUrl: string | null; baixarUrl: string | null };
+
+/** `url` é caminho do site: o navegador completa com o endereço em que está. */
+export type LinkAssistente = { rotulo: string; detalhe: string | null; url: string; compartilhavel: boolean };
+
 export type PendenciasAssistente = {
-  precos: Array<{ veiculo: VeiculoResumo; anuncioId: string; de: number | null; para: number | null }>;
+  precos: Array<{ veiculo: VeiculoResumo; anuncioId: string; de: number | null; para: number | null; contextos: ContextoPreco[] }>;
   fotos: Array<{ veiculo: VeiculoResumo }>;
   envelopes: Array<{
     veiculo: VeiculoResumo;
@@ -95,6 +116,8 @@ export type PropostaAssistente = {
   veiculo: VeiculoResumo;
   linhas: LinhaProposta[];
   avisos: string[];
+  /** Por que os preços divergem, quando foi registrado. */
+  contextos?: ContextoPreco[];
   /** Rótulo do botão que confirma. */
   confirmar: string;
   acao: AcaoAssistente;
@@ -104,6 +127,7 @@ export type RespostaAssistente =
   | { tipo: "mensagem"; texto: string }
   | { tipo: "escolher"; texto: string; opcoes: OpcaoAssistente[] }
   | { tipo: "pendencias"; texto: string; pendencias: PendenciasAssistente }
+  | { tipo: "arquivos"; titulo: string; texto: string; arquivos: ArquivoAssistente[]; fotos: ArquivoAssistente[]; links: LinkAssistente[] }
   | PropostaAssistente;
 
 export type EstadoAssistente = { iaDisponivel: boolean; podeAlterarVeiculo: boolean; pendencias: PendenciasAssistente };
@@ -112,4 +136,8 @@ export type ResultadoAssistente = {
   texto: string;
   /** Lembrete do que ficou pendente depois da gravação (ex.: anúncio com o preço antigo). */
   proximo: RespostaAssistente | null;
+  /** Pendência confirmada que dá para desconfirmar. */
+  desfazer?: DesfazerPendencia;
+  /** Não gravou: está com o administrador. */
+  retido?: boolean;
 };

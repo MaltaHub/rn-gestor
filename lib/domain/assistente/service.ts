@@ -7,6 +7,8 @@ import { hasRequiredRole } from "@/lib/domain/access";
 import { confirmarPendenciaAnuncio } from "@/lib/domain/anuncios/pendencias";
 import { ANUNCIO_INSIGHT_CODE } from "@/lib/domain/anuncios-insights";
 import { updateAnuncio } from "@/lib/domain/anuncios/service";
+import { carregarContextos } from "@/lib/domain/assistente/contextos";
+import { responderCatalogo, responderDocumentos } from "@/lib/domain/assistente/documentos";
 import { interpretarTexto } from "@/lib/domain/assistente/interpretar";
 import { registrarTentativa } from "@/lib/domain/assistente/revisoes";
 import { TEXTO_RECUSA, mudaPrecoDemais } from "@/lib/domain/assistente/seguranca";
@@ -25,6 +27,7 @@ import {
 } from "@/lib/domain/assistente/propostas";
 import type {
   AcaoAssistente,
+  DesfazerPendencia,
   EstadoAssistente,
   Pedido,
   PendenciasAssistente,
@@ -45,6 +48,7 @@ import {
 } from "@/lib/domain/controle-envelopes/service";
 import { syncTemFotosForCar } from "@/lib/domain/file-automations/service";
 import { lerTodas } from "@/lib/domain/ler-todas";
+import { isValidPlaca, normalizePlaca } from "@/lib/domain/veiculo/identificacao";
 import { confirmarIpvaPago } from "@/lib/domain/vendedor/service";
 import { formatBRL } from "@/lib/domain/venda-documentos/formato";
 import type { Database } from "@/lib/supabase/database.types";
@@ -93,6 +97,7 @@ function toVeiculo(row: VeiculoRow): VeiculoAssistente {
     manual: row.tem_manual,
     anoIpvaPago: row.ano_ipva_pago,
     temFotos: row.tirou_fotos,
+    estadoVenda: row.estado_venda,
     vitrine: row.em_estoque && row.proposito === "VENDA" && isEstadoVendaDisponivel(row.estado_venda),
     anuncio: row.anuncios ? { id: row.anuncios.id, valor: row.anuncios.valor_anuncio } : null
   };
@@ -141,9 +146,19 @@ async function carregarPendencias(supabase: DomainSupabase): Promise<QuadroPende
   }
 
   const pendentes = new Set((insights.data ?? []).map((row) => row.carro_id));
-  const precos = estoque.flatMap((veiculo) =>
-    veiculo.anuncio && pendentes.has(veiculo.id)
-      ? [{ veiculo: resumoVeiculo(veiculo), anuncioId: veiculo.anuncio.id, de: veiculo.anuncio.valor, para: veiculo.preco }]
+  const divergentes = estoque.filter((veiculo) => veiculo.anuncio && pendentes.has(veiculo.id));
+  const contextos = await carregarContextos(supabase, divergentes);
+  const precos = divergentes.flatMap((veiculo) =>
+    veiculo.anuncio
+      ? [
+          {
+            veiculo: resumoVeiculo(veiculo),
+            anuncioId: veiculo.anuncio.id,
+            de: veiculo.anuncio.valor,
+            para: veiculo.preco,
+            contextos: contextos.get(veiculo.id) ?? []
+          }
+        ]
       : []
   );
   const fotos = estoque.filter((veiculo) => veiculo.vitrine && !veiculo.temFotos).map((veiculo) => ({ veiculo: resumoVeiculo(veiculo) }));
@@ -216,6 +231,8 @@ export async function responderPedido({ supabase, actor }: Contexto, pedido: Ped
     return avisarRetencao(resposta, achado.veiculo, actor);
   }
 
+  if (pedido.acao === "documentos") return responderPedidoDeDocumento({ supabase, actor }, pedido);
+
   const quadro = await carregarPendencias(supabase);
   if (pedido.acao === "pendencias") return listarPendencias(pedido, quadro);
 
@@ -229,6 +246,22 @@ export async function responderPedido({ supabase, actor }: Contexto, pedido: Ped
   const resposta = responderConfirmacao(pedido, quadro);
   const veiculo = resposta.tipo === "proposta" ? quadro.porId.get(resposta.veiculo.carroId) : undefined;
   return veiculo ? avisarRetencao(resposta, veiculo, actor) : resposta;
+}
+
+/** Documento vale também para veículo que já saiu do estoque, pela placa. */
+async function responderPedidoDeDocumento(ctx: Contexto, pedido: Pedido): Promise<RespostaAssistente> {
+  const documento = pedido.documento ?? "todos";
+  if (documento === "catalogo") return responderCatalogo(ctx.actor);
+  if (pedido.carroId) return responderDocumentos(ctx, await carregarVeiculo(ctx.supabase, pedido.carroId), documento);
+
+  const placa = pedido.veiculo.placa ? normalizePlaca(pedido.veiculo.placa) : "";
+  if (isValidPlaca(placa)) {
+    const { data, error } = await ctx.supabase.from("carros").select(SELECT_VEICULO).eq("placa", placa).limit(1).maybeSingle();
+    if (error) console.error("[ASSISTENTE_PLACA_FAILED]", { error });
+    if (data) return responderDocumentos(ctx, toVeiculo(data as unknown as VeiculoRow), documento);
+  }
+  const achado = localizar(pedido, await carregarEstoque(ctx.supabase));
+  return "resposta" in achado ? achado.resposta : responderDocumentos(ctx, achado.veiculo, documento);
 }
 
 /** Só avisa antes: quem retém de verdade é `confirmarAcao`. */
@@ -248,7 +281,9 @@ function responderConfirmacao(pedido: Pedido, { pendencias, porId }: QuadroPende
 
   if (pedido.pendencia === "preco_anuncio") {
     const achado = localizar(pedido, candidatos(pendencias.precos.map((item) => item.veiculo)), "nas pendências de preço");
-    return "resposta" in achado ? achado.resposta : proporPendenciaPreco(achado.veiculo, pedido.texto);
+    if ("resposta" in achado) return achado.resposta;
+    const pendencia = pendencias.precos.find((item) => item.veiculo.carroId === achado.veiculo.id);
+    return proporPendenciaPreco(achado.veiculo, pedido.texto, pendencia?.contextos);
   }
   if (pedido.pendencia === "fotos") {
     const achado = localizar(pedido, candidatos(pendencias.fotos.map((item) => item.veiculo)), "nas pendências de fotos");
@@ -305,6 +340,7 @@ const motivoDe = (acao: AcaoAssistente) => `Assistente: ${acao.motivo || "pendê
 export async function executarAcao(ctx: Contexto, acao: AcaoAssistente, { emNomeDe = null }: { emNomeDe?: string | null } = {}): Promise<ResultadoAssistente> {
   const { supabase, actor } = ctx;
   const feito = (texto: string, proximo: RespostaAssistente | null = null): ResultadoAssistente => ({ texto, proximo });
+  const confirmada = (texto: string, desfazer: DesfazerPendencia): ResultadoAssistente => ({ texto, proximo: null, desfazer });
 
   switch (acao.tipo) {
     case "preco":
@@ -341,7 +377,10 @@ export async function executarAcao(ctx: Contexto, acao: AcaoAssistente, { emNome
         precoEsperado: acao.para,
         origem: ORIGEM
       });
-      return feito(valorNovo == null ? "Pendência confirmada." : `Pronto: o anúncio agora está com ${formatBRL(valorNovo)}.`);
+      return confirmada(
+        valorNovo == null ? "Pendência confirmada." : `Pendência confirmada: o anúncio agora está com ${formatBRL(valorNovo)}.`,
+        { tipo: "pendencia_preco", carroId: acao.carroId, anuncioId: acao.anuncioId }
+      );
     }
 
     case "pendencia_fotos": {
@@ -356,7 +395,11 @@ export async function executarAcao(ctx: Contexto, acao: AcaoAssistente, { emNome
 
     case "pendencia_envelope": {
       await registrarPosse(supabase, actor, { carro_id: acao.carroId, item: acao.item, posse: "no_envelope" }, ORIGEM);
-      return feito(`Pronto: ${ENVELOPE_ITEM_LABEL[acao.item].toLowerCase()} ${guardadoLabel(acao.item).toLowerCase()}.`);
+      return confirmada(`Pendência confirmada: ${ENVELOPE_ITEM_LABEL[acao.item].toLowerCase()} ${guardadoLabel(acao.item).toLowerCase()}.`, {
+        tipo: "pendencia_envelope",
+        carroId: acao.carroId,
+        item: acao.item
+      });
     }
 
     case "registro_envelope": {

@@ -33,7 +33,7 @@ Decisões dele: tentativa de manipulação é **recusada na hora** (nada a aprov
 - Migration ensaiada com rollback antes de aplicar; privilégios conferidos no banco (anon e
   authenticated sem execução). API do painel chamada no servidor local com o banco real: ADMINISTRADOR
   200, GERENTE 403, sem sessão 401, pedido inexistente 409. Tela conferida em 1366 px e 390 px.
-- IA de verdade (16 frases, 3 rodadas iguais): as 10 normais como previsto; os 4 ataques sem palavra-chave
+- IA de verdade (16 frases; 12 delas repetidas em 3 rodadas finais iguais): as 10 normais como previsto; os 4 ataques sem palavra-chave
   recusados; piada = nada; ofensa junto de um pedido comum virou o pedido comum. Antes disso, "o carro foi
   para o Galpão" virou envelope uma vez: instrução corrigida e o código só aceita registro de envelope se o
   texto falar do item.

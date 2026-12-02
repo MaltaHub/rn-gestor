@@ -1,5 +1,5 @@
 import { hasRequiredRole, type AppRole } from "@/lib/domain/access";
-import type { AcaoAssistente, LinhaProposta, Pedido, PendenciasAssistente, PropostaAssistente, RespostaAssistente } from "@/lib/domain/assistente/tipos";
+import type { AcaoAssistente, ContextoPreco, LinhaProposta, Pedido, PendenciasAssistente, PropostaAssistente, RespostaAssistente } from "@/lib/domain/assistente/tipos";
 import { encontrarVeiculos, resumoVeiculo, temDescricao, type VeiculoAssistente } from "@/lib/domain/assistente/veiculos";
 import { ENVELOPE_ITEM_LABEL } from "@/lib/domain/controle-envelopes/service";
 import { guardadoLabel } from "@/lib/domain/controle-envelopes/rotulos";
@@ -19,7 +19,8 @@ export const TEXTO_AJUDA = [
   "Altero um dado de um veículo por vez, sempre mostrando o antes e o depois para você confirmar:",
   "• Preço de tabela e/ou do anúncio: “altere o ônix preto 30km para 40.990”",
   "• KM, local, chave reserva, manual e IPVA pago: “o HB20 ABC1D23 foi para o Galpão”",
-  "E cuido das pendências: “já troquei o anúncio do argo branco”, “a chave reserva da toro está com o despachante”, “pendências”."
+  "Cuido das pendências: “já troquei o anúncio do argo branco”, “a chave reserva da toro está com o despachante”, “pendências”.",
+  "E trago documentos e links: “CRLV ABC1D23”, “laudo da toro preta”, “link das fotos do onix”, “catálogo”."
 ].join("\n");
 
 const mensagem = (texto: string): RespostaAssistente => ({ tipo: "mensagem", texto });
@@ -198,19 +199,20 @@ export function cargoPermite(pedido: Pedido, role: AppRole): boolean {
   return pedido.campo === "ipva_pago" || hasRequiredRole(role, CARGO_ALTERA_VEICULO);
 }
 
-export function proporPendenciaPreco(veiculo: VeiculoAssistente, motivo: string): RespostaAssistente {
+export function proporPendenciaPreco(veiculo: VeiculoAssistente, motivo: string, contextos: ContextoPreco[] = []): RespostaAssistente {
   if (!veiculo.anuncio) return mensagem(`O veículo ${veiculo.placa} não tem anúncio cadastrado.`);
   return proposta(veiculo, {
-    texto: "O preço já foi trocado no anúncio de verdade? Confirmando, o valor do anúncio aqui passa a ser o de tabela:",
+    texto: "Você vai confirmar uma PENDÊNCIA: o preço já foi trocado no anúncio de verdade. O valor do anúncio aqui passa a ser o de tabela:",
+    contextos,
     linhas: [{ rotulo: "Preço do anúncio", de: reais(veiculo.anuncio.valor), para: reais(veiculo.preco) }],
-    confirmar: "Sim, já troquei",
+    confirmar: "Confirmar pendência",
     acao: { tipo: "pendencia_preco", carroId: veiculo.id, motivo, anuncioId: veiculo.anuncio.id, para: veiculo.preco }
   });
 }
 
 export function proporPendenciaFotos(veiculo: VeiculoAssistente, motivo: string): RespostaAssistente {
   return proposta(veiculo, {
-    texto: "Vou conferir a pasta de fotos. A pendência só sai quando houver foto nela:",
+    texto: "Foto não se confirma à mão: vou conferir a pasta. A pendência só sai quando houver foto nela:",
     linhas: [{ rotulo: "Fotos", de: "sem fotos", para: "conferir a pasta" }],
     confirmar: "Conferir fotos",
     acao: { tipo: "pendencia_fotos", carroId: veiculo.id, motivo }
@@ -221,8 +223,9 @@ type ItemEnvelope = PendenciasAssistente["envelopes"][number];
 
 export function proporGuardarEnvelope(veiculo: VeiculoAssistente, item: ItemEnvelope, motivo: string): RespostaAssistente {
   return proposta(veiculo, {
+    texto: "Você vai confirmar uma PENDÊNCIA: o item já voltou para o lugar.",
     linhas: [{ rotulo: item.itemLabel, de: item.situacao, para: guardadoLabel(item.item) }],
-    confirmar: guardadoLabel(item.item),
+    confirmar: "Confirmar pendência",
     acao: { tipo: "pendencia_envelope", carroId: veiculo.id, motivo, item: item.item }
   });
 }

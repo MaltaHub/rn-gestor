@@ -20,6 +20,7 @@ export type VeiculoAssistente = {
   anoIpvaPago: number | null;
   temFotos: boolean;
   vitrine: boolean;
+  estadoVenda: string;
   anuncio: { id: string; valor: number | null } | null;
 };
 

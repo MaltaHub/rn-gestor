@@ -125,13 +125,13 @@ async function reter({ supabase, actor }: Contexto, acao: AcaoAssistente, veicul
   const porque = motivos.map((motivo) => ROTULO_MOTIVO[motivo].replace(/^./, (letra) => letra.toLowerCase())).join(" e ");
   const pendentes = actor.userId ? await pendentesDoUsuario(supabase, actor.userId) : [];
   if (pendentes.some((item) => isDeepStrictEqual({ ...item.acao, motivo: "" }, { ...proposta.acao, motivo: "" }))) {
-    return { texto: "Esse pedido já está com o administrador. Nada foi alterado ainda.", proximo: null };
+    return { texto: "Esse pedido já está com o administrador. Nada foi alterado ainda.", proximo: null, retido: true };
   }
   if (pendentes.length >= MAX_PENDENTES) {
     throw new ApiHttpError(429, "MUITAS_PENDENTES", "Há pedidos demais esperando o administrador. Aguarde a decisão deles.");
   }
   await registrarRevisao(supabase, actor, { texto: acao.motivo || "Pendência confirmada", motivos, proposta });
-  return { texto: `Enviado ao administrador para aprovação: ${porque}. Nada foi alterado ainda.`, proximo: null };
+  return { texto: `Enviado ao administrador para aprovação: ${porque}. Nada foi alterado ainda.`, proximo: null, retido: true };
 }
 
 /**

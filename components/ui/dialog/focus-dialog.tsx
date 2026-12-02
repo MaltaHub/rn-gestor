@@ -22,6 +22,38 @@ export type FocusDialogDock = {
   minWidth?: number;
 };
 
+/** Painel solto num canto: não cobre a página nem prende o foco; arrasta pelo cabeçalho e recolhe. */
+export type FocusDialogFloating = {
+  storageKey: string;
+  minimized: boolean;
+  onToggleMinimize: () => void;
+};
+
+type Ponto = { x: number; y: number };
+
+const FLOATING_MARGIN = 8;
+/** Abaixo disto o painel ocupa a largura e fica preso embaixo (celular): não arrasta. */
+const FLOATING_MIN_VIEWPORT = 720;
+
+function readFloatingPosition(floating: FocusDialogFloating | undefined): Ponto | null {
+  if (!floating || typeof window === "undefined") return null;
+  try {
+    const { x, y } = JSON.parse(window.localStorage.getItem(floating.storageKey) ?? "null") as Ponto;
+    return Number.isFinite(x) && Number.isFinite(y) ? { x, y } : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Dentro da janela, mesmo depois de ela encolher. */
+function clampFloating(ponto: Ponto, root: HTMLElement): Ponto {
+  const max = (tamanho: number, janela: number) => Math.max(FLOATING_MARGIN, janela - tamanho - FLOATING_MARGIN);
+  return {
+    x: Math.round(Math.min(Math.max(FLOATING_MARGIN, ponto.x), max(root.offsetWidth, window.innerWidth))),
+    y: Math.round(Math.min(Math.max(FLOATING_MARGIN, ponto.y), max(root.offsetHeight, window.innerHeight)))
+  };
+}
+
 /** O conteúdo ao lado (grid) nunca fica mais estreito que isto. */
 const DOCK_MIN_SIBLING = 360;
 const DOCK_STEP = 24;
@@ -53,6 +85,9 @@ function saveDockWidth(dock: FocusDialogDock, width: number) {
  * Com `dock`, a mesma casca vira painel ACOPLADO ao lado do conteúdo (form
  * principal do grid no desktop): não sobrepõe nem prende o foco — dá para
  * seguir clicando no grid — e os forms abertos a partir dele flutuam por cima.
+ *
+ * Com `floating`, fica SOLTO num canto da tela (assistente): a página continua
+ * usável por baixo e qualquer outro diálogo abre por cima.
  */
 export function FocusDialog(props: {
   open: boolean;
@@ -86,9 +121,12 @@ export function FocusDialog(props: {
   side?: boolean;
   /** Acopla ao lado do conteúdo em vez de flutuar (o pai é uma linha flex). */
   dock?: FocusDialogDock;
+  /** Solto num canto, sem cobrir a página. */
+  floating?: FocusDialogFloating;
 }) {
-  const { open, onClose, busy, dock } = props;
-  const docked = Boolean(dock);
+  const { open, onClose, busy, dock, floating } = props;
+  // Acoplado ou solto: não entra na pilha, não prende o foco nem bloqueia a página.
+  const docked = Boolean(dock) || Boolean(floating);
   const { isTop, zIndex } = useDialogLayer(open && !docked);
   const dialogRef = useRef<HTMLElement | null>(null);
   const openerRef = useRef<HTMLElement | null>(null);
@@ -96,6 +134,7 @@ export function FocusDialog(props: {
   const [mounted, setMounted] = useState(false);
   const [dockWidth, setDockWidth] = useState(() => readDockWidth(dock));
   const dockWidthRef = useRef(dockWidth);
+  const [position, setPosition] = useState<Ponto | null>(() => readFloatingPosition(floating));
   useEffect(() => setMounted(true), []);
   useEffect(() => {
     dockWidthRef.current = dockWidth;
@@ -198,7 +237,45 @@ export function FocusDialog(props: {
     return () => window.removeEventListener("keydown", onKey, true);
   }, [busy, docked, isTop, onClose, open]);
 
+  // Janela mudou de tamanho, ou o painel abriu/recolheu: continua inteiro na tela.
+  const floatingMinimized = floating?.minimized;
+  useEffect(() => {
+    if (!open || !mounted || floatingMinimized === undefined) return;
+    const ajustar = () => {
+      const root = dialogRef.current;
+      if (root) setPosition((atual) => atual && clampFloating(atual, root));
+    };
+    ajustar();
+    window.addEventListener("resize", ajustar);
+    return () => window.removeEventListener("resize", ajustar);
+  }, [floatingMinimized, mounted, open]);
+
   if (!open || !mounted) return null;
+
+  function startFloatingDrag(event: React.PointerEvent<HTMLElement>) {
+    const root = dialogRef.current;
+    if (!floating || !root || event.button !== 0 || window.innerWidth <= FLOATING_MIN_VIEWPORT) return;
+    if (event.target instanceof Element && event.target.closest("button, a, input")) return;
+    event.preventDefault();
+    const { left, top } = root.getBoundingClientRect();
+    const desvio = { x: event.clientX - left, y: event.clientY - top };
+    let ultima: Ponto = { x: left, y: top };
+    const onMove = (moveEvent: PointerEvent) => {
+      ultima = clampFloating({ x: moveEvent.clientX - desvio.x, y: moveEvent.clientY - desvio.y }, root);
+      setPosition(ultima);
+    };
+    const onUp = () => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      try {
+        window.localStorage.setItem(floating.storageKey, JSON.stringify(ultima));
+      } catch {
+        // Sem storage: a posição vale só nesta sessão.
+      }
+    };
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+  }
 
   function resizeDock(next: number) {
     if (!dock) return dockWidthRef.current;
@@ -242,7 +319,7 @@ export function FocusDialog(props: {
   );
 
   const header = (
-    <header className={styles.head} data-testid={props.headTestId}>
+    <header className={styles.head} data-testid={props.headTestId} onPointerDown={floating ? startFloatingDrag : undefined}>
       <div className={styles.titles}>
         <strong id={titleId} className={styles.title}>
           {props.title}
@@ -250,6 +327,21 @@ export function FocusDialog(props: {
         {props.subtitle ? <small className={styles.subtitle}>{props.subtitle}</small> : null}
       </div>
       {props.headerExtra}
+      {floating ? (
+        <button
+          type="button"
+          className={styles.close}
+          onClick={floating.onToggleMinimize}
+          aria-expanded={!floating.minimized}
+          aria-label={floating.minimized ? "Expandir" : "Recolher"}
+          title={floating.minimized ? "Expandir" : "Recolher"}
+          data-testid="floating-minimize"
+        >
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d={floating.minimized ? "M6 15l6-6 6 6" : "M6 9l6 6 6-6"} />
+          </svg>
+        </button>
+      ) : null}
       <button
         type="button"
         className={styles.close}
@@ -306,6 +398,29 @@ export function FocusDialog(props: {
           {content}
         </aside>
       </>
+    );
+  }
+
+  if (floating) {
+    return createPortal(
+      <div
+        ref={(node) => {
+          dialogRef.current = node;
+        }}
+        className={`${styles.dialog} ${styles.floating}`}
+        data-tone={props.tone ?? "default"}
+        data-minimized={floating.minimized ? "true" : undefined}
+        style={position ? { left: position.x, top: position.y, right: "auto", bottom: "auto" } : undefined}
+        role="dialog"
+        aria-modal="false"
+        aria-labelledby={titleId}
+        tabIndex={-1}
+        data-testid={props.testId}
+      >
+        {header}
+        {content}
+      </div>,
+      document.body
     );
   }
 

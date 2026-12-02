@@ -230,6 +230,46 @@ export async function registrarPosse(supabase: Supabase, actor: ActorContext, in
   return row;
 }
 
+const PRAZO_DESFAZER_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Desfaz o "guardado" feito por engano: so quem registrou, em ate 24 h e se ainda for a ultima
+ * linha da pilha. A linha sai (a auditoria guarda), e volta a valer a anterior, com a data dela.
+ */
+export async function desfazerGuardado(supabase: Supabase, actor: ActorContext, input: { carroId: string; item: EnvelopeItem; origem: string }) {
+  const { data: pilha, error } = await supabase
+    .from("controle_envelopes")
+    .select("id,status,created_at")
+    .eq("carro_id", input.carroId)
+    .eq("item", input.item)
+    .order("retirado_em", { ascending: false })
+    .order("created_at", { ascending: false })
+    .limit(2);
+  if (error) logAndThrow("ENVELOPE_READ_FAILED", "Falha ao conferir o registro.", error);
+  const [ultima, anterior] = pilha ?? [];
+  if (!ultima || !anterior || ultima.status !== "no_envelope") {
+    throw new ApiHttpError(409, "ENVELOPE_SEM_MUDANCA", "Esse item já mudou depois da confirmação. Não dá mais para desconfirmar.");
+  }
+
+  // "Guardado" nao grava usuario na linha: quem registrou esta na auditoria do banco.
+  const { data: autoria, error: autoriaError } = await supabase
+    .from("log_alteracoes")
+    .select("autor_usuario_id")
+    .eq("tabela", "controle_envelopes")
+    .eq("acao", "INSERT")
+    .eq("pk", ultima.id)
+    .limit(1)
+    .maybeSingle();
+  if (autoriaError) logAndThrow("ENVELOPE_READ_FAILED", "Falha ao conferir o registro.", autoriaError);
+  if (!actor.userId || autoria?.autor_usuario_id !== actor.userId || Date.now() - Date.parse(ultima.created_at) > PRAZO_DESFAZER_MS) {
+    throw new ApiHttpError(409, "DESCONFIRMAR_NEGADO", "Só quem confirmou pode desconfirmar, em até 24 horas.");
+  }
+
+  describeAudit(`${ENVELOPE_ITEM_LABEL[input.item]}: confirmação desfeita ${input.origem}`);
+  const { error: deleteError } = await supabase.from("controle_envelopes").delete().eq("id", ultima.id);
+  if (deleteError) writeError(deleteError, "ENVELOPE_DELETE_FAILED", "Falha ao desfazer o registro.");
+}
+
 /** Atalho "Guardado"/"No envelope" a partir de uma linha (o item e o veiculo dela). */
 export async function registrarNoEnvelope(supabase: Supabase, actor: ActorContext, id: string, input: NoEnvelopeInput = {}) {
   const { data: linha, error } = await supabase.from("controle_envelopes").select("carro_id,item").eq("id", id).maybeSingle();
