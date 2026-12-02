@@ -661,6 +661,23 @@ test("playground reconfigura alimentador com paginacao no header e ancora durant
     )
     .toBe(2);
   await expect(page.getByTestId("playground-feed-page-input-feed-a")).toHaveValue("2/2");
+  // A página é o índice: ordenar não volta para 1/2.
+  await expect(async () => {
+    await page.mouse.move(5, 5);
+    await page.getByTestId("playground-cell-4-2").hover();
+    await page.getByTestId("playground-feed-sort-feed-a-placa").click({ timeout: 3_000 });
+  }).toPass({ timeout: 25_000 });
+  await expect
+    .poll(async () =>
+      page.evaluate((key) => {
+        const workbook = JSON.parse(window.localStorage.getItem(key) ?? "{}");
+        const query = workbook.pages?.[0]?.feeds?.find((item: { id: string }) => item.id === "feed-a")?.query;
+        return `${query?.page}:${query?.sort?.[0]?.column}:${query?.sort?.[0]?.dir}`;
+      }, PLAYGROUND_STORAGE_KEY)
+    )
+    .toBe("2:placa:asc");
+  await page.getByTestId("playground-cell-4-2").hover();
+  await expect(page.getByTestId("playground-feed-page-input-feed-a")).toHaveValue("2/2");
   await page.getByTestId("playground-feed-page-input-feed-a").fill("1/2");
   await page.getByTestId("playground-feed-page-input-feed-a").press("Enter");
   await expect

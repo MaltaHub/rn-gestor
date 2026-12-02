@@ -58,10 +58,10 @@ export function withFeedFilter(query: PlaygroundFeedQuery, column: string, expre
     delete nextFilters[column];
   }
 
+  // A página fica: ela é o índice do bloco (zerar aqui também prendia na 1/x o pai com fragmentos).
   return {
     ...query,
-    filters: nextFilters,
-    page: 1
+    filters: nextFilters
   };
 }
 

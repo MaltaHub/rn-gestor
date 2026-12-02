@@ -29,6 +29,7 @@ import {
 } from "@/components/playground/types";
 import { getEffectiveColumnStyles } from "@/components/playground/domain/cell-style";
 import { buildNameRuleRelation, buildNameRuleTargetQuery } from "@/components/playground/domain/name-rule";
+import { splitFeedFilters } from "@/components/playground/domain/feed-local-filter";
 import type { FilterRelation } from "@/components/ui-grid/core/filter-predicate";
 
 export type PlaygroundFeedDataTargetKind = "feed" | "fragment";
@@ -48,6 +49,8 @@ export type PlaygroundFeedDataTarget = {
   /** Estilo por coluna (formatacao por area dinamica). Fragmentos ja recebem o efetivo (pai + proprio). */
   columnStyles: Record<string, PlaygroundCellStyle>;
   showPaginationInHeader: boolean;
+  /** A página é o índice do bloco: ordem e filtros (fora os da base) valem só nas linhas dela. */
+  pageIndexed: boolean;
   hideColumnHeader: boolean;
   lockedFilterColumns: string[];
   prochColumns: PlaygroundProchColumn[];
@@ -295,6 +298,7 @@ export function buildParentFeedDataTarget(feed: PlaygroundFeed): PlaygroundFeedD
     displayColumnOverrides: feed.displayColumnOverrides,
     columnStyles: feed.columnStyles ?? {},
     showPaginationInHeader: feed.showPaginationInHeader === true,
+    pageIndexed: feed.showPaginationInHeader === true,
     hideColumnHeader: feed.hideColumnHeader === true,
     lockedFilterColumns: getParentLockedFilterColumns(feed),
     prochColumns: feed.prochColumns ?? [],
@@ -356,6 +360,7 @@ export function buildPlaygroundFeedDataTargets(feeds: PlaygroundFeed[]) {
         columnStyles: getEffectiveColumnStyles(feed.columnStyles, fragment.columnStyles),
         // Fatia de linhas tem a página fixa ("Linhas 36-70"); os demais fragmentos paginam como o pai.
         showPaginationInHeader: fragment.kind !== "rows" && feed.showPaginationInHeader === true,
+        pageIndexed: fragment.kind === "rows" || feed.showPaginationInHeader === true,
         // Fragments inherit the parent feed's column-header visibility setting.
         hideColumnHeader: feed.hideColumnHeader === true,
         lockedFilterColumns: Array.from(
@@ -379,8 +384,8 @@ export function buildPlaygroundFeedRequestKey(target: PlaygroundFeedDataTarget) 
   return stableStringify({
     table: target.table,
     columns: fetchedColumns,
-    // A ordem é aplicada dentro do bloco, no cliente: ordenar não refaz a busca.
-    query: { ...target.query, sort: [] }
+    // Ordem e filtros do bloco são aplicados no cliente: mexer neles não refaz a busca.
+    query: { ...target.query, filters: splitFeedFilters(target).base, sort: [] }
   });
 }
 
@@ -401,7 +406,7 @@ export function buildPlaygroundFeedRequestParams(target: PlaygroundFeedDataTarge
     pageSize: query.pageSize,
     query: query.query,
     matchMode: query.matchMode,
-    filters: query.filters,
+    filters: splitFeedFilters(target).base,
     // Ordem base da tabela: é ela que define quais linhas são de cada página.
     sort: []
   };

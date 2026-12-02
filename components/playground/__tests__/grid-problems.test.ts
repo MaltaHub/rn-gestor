@@ -26,6 +26,7 @@ function makeTarget(partial: {
     columnStyles: {},
     showPaginationInHeader: false,
     hideColumnHeader: partial.hideColumnHeader ?? false,
+    pageIndexed: false,
     lockedFilterColumns: [],
     prochColumns: []
   };

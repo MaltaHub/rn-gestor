@@ -18,6 +18,7 @@ import {
   type PlaygroundFeedDataTarget
 } from "@/components/playground/domain/feed-data";
 import { filterAnd } from "@/components/ui-grid/core/filter-predicate";
+import { filterFeedBlockRows } from "@/components/playground/domain/feed-local-filter";
 import { sortFeedBlockRows } from "@/components/playground/domain/feed-local-sort";
 import { mergeResolvedGridFilters, resolveFilterNodeToGridFilters } from "@/components/ui-grid/core/filter-resolve";
 import type { PlaygroundPage, PlaygroundProchColumn } from "@/components/playground/types";
@@ -416,14 +417,16 @@ export function usePlaygroundFeedData(params: {
       ) as Record<string, Record<string, Record<string, unknown>>>,
     [relationCache, targets]
   );
-  // Linhas EXIBIDAS de cada alvo: as da página dele, na ordem escolhida para o bloco.
+  // Linhas EXIBIDAS de cada alvo: as da página dele, com os filtros e a ordem do bloco.
   const rowsByTargetId = useMemo(() => {
     const targetById = new Map(targets.map((target) => [target.id, target]));
     return Object.fromEntries(
       Object.entries(recordsByTargetId).map(([targetId, record]) => {
         const target = targetById.get(targetId);
         const rows =
-          target ? sortFeedBlockRows(record.rows, target, relationDisplayLookupByTargetId[targetId] ?? {}) : record.rows;
+          target
+            ? sortFeedBlockRows(filterFeedBlockRows(record.rows, target), target, relationDisplayLookupByTargetId[targetId] ?? {})
+            : record.rows;
         return [targetId, rows];
       })
     ) as Record<string, Array<Record<string, unknown>>>;

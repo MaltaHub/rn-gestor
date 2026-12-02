@@ -32,6 +32,12 @@ export type PlaygroundCloudStatus = "carregando" | "salvo" | "pendente" | "salva
 const CLOUD_SAVE_DEBOUNCE_MS = 1500;
 const CLOUD_RETRY_MS = 30_000;
 
+/**
+ * Envios em andamento por pasta: quem sai da tela e volta logo espera o próprio envio
+ * terminar, para não partir de uma revisão velha (virava conflito consigo mesmo).
+ */
+const enviosEmAndamento = new Map<string, Promise<void>>();
+
 type UsePlaygroundStoredStateParams = {
   actor: CurrentActor;
   requestAuth: RequestAuth;
@@ -49,6 +55,8 @@ function activePageOf(workbook: PlaygroundWorkbook) {
 
 export function usePlaygroundStoredState({ actor, requestAuth, onHydrate }: UsePlaygroundStoredStateParams) {
   const storageKey = getPlaygroundStorageKey(actor);
+  const storageKeyRef = useRef(storageKey);
+  storageKeyRef.current = storageKey;
   const [workbook, setWorkbook] = useState<PlaygroundWorkbook | null>(null);
   const [hydratedStorageKey, setHydratedStorageKey] = useState<string | null>(null);
   const [cloudStatus, setCloudStatusState] = useState<PlaygroundCloudStatus>("carregando");
@@ -160,7 +168,16 @@ export function usePlaygroundStoredState({ actor, requestAuth, onHydrate }: UseP
     const generation = generationRef.current;
     const editsAtStart = editVersionRef.current;
     setCloudStatus("carregando");
-    fetchCloudWorkbook(requestAuthRef.current)
+    const anterior = enviosEmAndamento.get(storageKeyRef.current);
+    (anterior ?? Promise.resolve())
+      .then(() => {
+        if (anterior && generation === generationRef.current) {
+          const meta = loadPlaygroundCloudMeta(actorRef.current);
+          revisionRef.current = meta.revisao;
+          pendingRef.current = meta.pendente || editVersionRef.current !== editsAtStart;
+        }
+        return fetchCloudWorkbook(requestAuthRef.current);
+      })
       .then((cloud) => {
         const local = workbookRef.current;
         if (generation !== generationRef.current || !local) return;
@@ -242,6 +259,12 @@ export function usePlaygroundStoredState({ actor, requestAuth, onHydrate }: UseP
       if (!current || savingRef.current) return;
       savingRef.current = true;
       const version = editVersionRef.current;
+      const chave = storageKeyRef.current;
+      let concluir: () => void = () => undefined;
+      const envio = new Promise<void>((resolve) => {
+        concluir = resolve;
+      });
+      enviosEmAndamento.set(chave, envio);
       setCloudStatus("salvando");
       try {
         const saved = await saveCloudWorkbook(requestAuthRef.current, {
@@ -258,6 +281,8 @@ export function usePlaygroundStoredState({ actor, requestAuth, onHydrate }: UseP
         handleCloudError(error);
       } finally {
         savingRef.current = false;
+        if (enviosEmAndamento.get(chave) === envio) enviosEmAndamento.delete(chave);
+        concluir();
         if (pendingRef.current && statusRef.current === "pendente") setCloudTick((tick) => tick + 1);
       }
     },
@@ -271,6 +296,26 @@ export function usePlaygroundStoredState({ actor, requestAuth, onHydrate }: UseP
     const timeoutId = window.setTimeout(() => void pushToCloud(false), CLOUD_SAVE_DEBOUNCE_MS);
     return () => window.clearTimeout(timeoutId);
   }, [workbook, cloudTick, pushToCloud]);
+
+  // Saiu da tela (ou minimizou): grava já, sem esperar os atrasos — nenhuma edição se perde.
+  const gravarAgoraRef = useRef<() => void>(() => undefined);
+  gravarAgoraRef.current = () => {
+    const current = workbookRef.current;
+    if (!current || !pendingRef.current || hydratedStorageKey !== storageKey) return;
+    savePlaygroundWorkbook(actorRef.current, current);
+    persistMeta();
+    if (cloudReadyRef.current && !["conflito", "desligada", "erro"].includes(statusRef.current)) void pushToCloud(false);
+  };
+  useEffect(() => {
+    const aoEsconder = () => {
+      if (document.visibilityState === "hidden") gravarAgoraRef.current();
+    };
+    document.addEventListener("visibilitychange", aoEsconder);
+    return () => {
+      document.removeEventListener("visibilitychange", aoEsconder);
+      gravarAgoraRef.current();
+    };
+  }, []);
 
   /** Conflito: fica com a versao da nuvem (as paginas que so existem aqui continuam marcadas). */
   const keepCloudVersion = useCallback(() => {

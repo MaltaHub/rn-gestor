@@ -130,9 +130,13 @@ import { apiFetch } from "@/lib/api/http-client";
     trigger `trg_carros_push_vendedor` → pg_net → `/api/v1/internal/push` (regra em [lib/domain/push/eventos.ts](lib/domain/push/eventos.ts));
     desliga em `internal.app_settings.push_vendedor_ativo`. Chaves VAPID nas envs (`.env.example`). O SW não guarda API em cache.
 
-15. **Playground: ordenar vale DENTRO do bloco.** A página (1/2, 2/2) define as linhas na ordem base da tabela; a
-    ordenação só rearruma o bloco, no cliente ([feed-local-sort.ts](components/playground/domain/feed-local-sort.ts)) — não volte a ordenar no
+15. **Playground: a PÁGINA é o índice do bloco.** A página (1/2, 2/2) define as linhas na ordem base da tabela; a
+    ordenação só rearruma o bloco e, com paginação no cabeçalho, os filtros fora da âncora valem só nas linhas dela
+    ([feed-local-filter.ts](components/playground/domain/feed-local-filter.ts)), no cliente ([feed-local-sort.ts](components/playground/domain/feed-local-sort.ts)) — não volte a ordenar no
     servidor nem a zerar a página ao ordenar.
+
+16. **Garantia e revisão:** `carros.garantia_fabrica`/`revisado` (sim, não ou vazio) e `revisoes` (1 por veículo). A SITUAÇÃO
+    é calculada ([situacao.ts](lib/domain/revisoes/situacao.ts)), nunca gravada.
 
 ## Ambiente local (Windows)
 
