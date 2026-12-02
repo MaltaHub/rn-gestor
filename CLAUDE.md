@@ -106,7 +106,8 @@ import { apiFetch } from "@/lib/api/http-client";
    `documentos.estado_transferencia` é a **situação do CRLV** (`AGUARDANDO | BRANCO | PROCURACAO | VIRADO`);
    `responsavel_virado_id` (→ `responsaveis_virado`, chave CPF/CNPJ só dígitos) só existe quando VIRADO e VIRADO exige o titular — informar o titular vira sozinho (trigger `fn_documentos_normaliza_crlv`); classificar CRLV VIRADO NÃO vira sozinho (o titular vem do OCR ou à mão). Trigger que barra regra levanta `REGRA: <mensagem>` e o servidor repassa (`databaseRuleMessage`). Notas e
    perícias = 1 registro por arquivo, criados pelo banco ao classificar (`fn_documentos_reparse_carro`).
-   Comprador em `vendas`; fornecedor em `documentos.remetente_id`.
+   Comprador em `vendas`; fornecedor em `documentos.remetente_id`. Envelope `SEM PASSAGEM` **só muda à mão**: venda
+   (que põe FECHANDO) e nome de arquivo não mexem nele — automação nova de envelope precisa respeitar.
 9. **Finalização APAGA dados de produção.** 90 dias após `carros.data_venda`: `pg_cron` →
    `POST /api/v1/internal/finalizacao` → `fn_finalizar_veiculo` (snapshot em `finalizados`, veículo
    apagado; documentos ficam 5 anos). Liga/desliga em `internal.app_settings.finalizacao_ativa`. Ao
@@ -157,6 +158,10 @@ import { apiFetch } from "@/lib/api/http-client";
 - Só commite arquivos da feature. Relatórios gerados (`docs/css-audit.md`, `docs/ui-inventory.md`) e
   capturas de diagnóstico ficam fora do git. `tests/e2e/visual/` faz parte da suíte: regere as
   referências quando o layout mudar de propósito (apague o `.png` antes — a tolerância é 1%).
+- **Testes sem desperdício:** suíte só na nuvem (`ci/<assunto>`), UMA rodada por entrega. Falhou: corrija e dê push no
+  mesmo branch — o E2E roda só o que falhou (`scripts/ci/escopo-e2e.mjs`); se a correção mexeu no app, a suíte inteira
+  roda uma vez depois que as falhas passam. A `main` não repete commit que já passou. Antes do push: `tsc`, lint e os
+  unitários tocados.
 - **Reuso primeiro:** procure função/hook/componente existente antes de criar; abstração nova só com
   repetição real.
 - **Registro de trabalho:** mudança de arquitetura, segurança ou que cruza features ganha

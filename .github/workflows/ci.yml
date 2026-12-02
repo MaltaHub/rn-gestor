@@ -6,9 +6,35 @@ on:
   push:
     branches: [main, "ci/**", "feat/**"]
 
+permissions:
+  contents: read
+  actions: read
+
 jobs:
+  # O commit já passou no branch ci/*: a main não repete (a checagem de types roda sempre,
+  # porque lá ela compara outro intervalo de commits).
+  ja-passou:
+    name: Já passou neste commit?
+    runs-on: ubuntu-latest
+    outputs:
+      sim: ${{ steps.ver.outputs.sim }}
+    steps:
+      - id: ver
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          sim=false
+          if [ "$GITHUB_EVENT_NAME" = "push" ]; then
+            n=$(gh run list --workflow ci.yml --commit "$GITHUB_SHA" --json databaseId,conclusion --jq "[.[] | select(.conclusion == \"success\" and (.databaseId | tostring) != \"$GITHUB_RUN_ID\")] | length" || echo 0)
+            [ "${n:-0}" -gt 0 ] && sim=true
+          fi
+          echo "sim=$sim" >> "$GITHUB_OUTPUT"
+
   lint:
     name: Lint
+    needs: ja-passou
+    if: needs.ja-passou.outputs.sim != 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -31,6 +57,8 @@ jobs:
 
   typecheck:
     name: Typecheck
+    needs: ja-passou
+    if: needs.ja-passou.outputs.sim != 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -50,6 +78,8 @@ jobs:
 
   test-unit:
     name: Unit tests (vitest)
+    needs: ja-passou
+    if: needs.ja-passou.outputs.sim != 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -69,6 +99,8 @@ jobs:
 
   build:
     name: Next build
+    needs: ja-passou
+    if: needs.ja-passou.outputs.sim != 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout

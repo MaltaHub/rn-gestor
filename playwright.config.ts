@@ -21,13 +21,14 @@ export default defineConfig({
       maxDiffPixelRatio: 0.01
     }
   },
-  retries: isCI ? 2 : 0,
+  // No CI: 1 repetição (separa instável de quebrado) e vídeo/trace só nela.
+  retries: isCI ? 1 : 0,
   reporter: isCI ? [["github"], ["list"], ["html", { open: "never" }]] : [["list"], ["html", { open: "never" }]],
   use: {
     baseURL: e2eBaseURL,
-    trace: "retain-on-failure",
+    trace: isCI ? "on-first-retry" : "retain-on-failure",
     screenshot: "only-on-failure",
-    video: "retain-on-failure"
+    video: isCI ? "on-first-retry" : "retain-on-failure"
   },
   projects: [
     {

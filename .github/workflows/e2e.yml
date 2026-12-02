@@ -1,11 +1,18 @@
 name: E2E
 
 # Testes de ponta a ponta (Playwright) na nuvem — nunca na máquina do Kaic.
-# Roda em todo push (main e branches ci/*, feat/*) e sob demanda.
+# Roda em todo push (main e branches ci/*, feat/*) e sob demanda, sem repetir trabalho
+# (scripts/ci/escopo-e2e.mjs): commit que já passou não roda de novo; falha é tratada à
+# parte (o push da correção roda só o que falhou).
 on:
   push:
     branches: [main, "ci/**", "feat/**"]
+    paths-ignore: ["docs/**", "**/*.md"]
   workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
 
 concurrency:
   group: e2e-${{ github.ref }}
@@ -30,22 +37,34 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Decidir o escopo
+        id: escopo
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/ci/escopo-e2e.mjs
 
       - name: Setup Node
+        if: steps.escopo.outputs.escopo != 'pular'
         uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
 
       - name: Install dependencies
+        if: steps.escopo.outputs.escopo != 'pular'
         run: npm ci
 
       - name: Install Chromium
+        if: steps.escopo.outputs.escopo != 'pular'
         run: npx playwright install --with-deps chromium
 
       # Sobe o servidor de dev e compila as rotas antes dos testes (a 1ª
       # compilação de cada rota estourava o tempo dos testes).
       - name: Start dev server and warm up routes
+        if: steps.escopo.outputs.escopo != 'pular'
         run: |
           nohup npm run dev -- --port 3100 > dev-server.log 2>&1 &
           for i in $(seq 1 90); do curl -sf -o /dev/null http://127.0.0.1:3100/login && break; sleep 2; done
@@ -55,8 +74,35 @@ jobs:
 
       # Snapshots de referência são do Windows (chromium-win32): aqui as
       # comparações de imagem ficam de fora; o resto das asserções roda.
-      - name: Run Playwright
+      - name: Só o que falhou na rodada anterior
+        if: steps.escopo.outputs.escopo == 'falhas'
+        run: npx playwright test --last-failed --workers=2 --ignore-snapshots
+
+      - name: Suíte inteira
+        id: tudo
+        if: steps.escopo.outputs.escopo == 'tudo' || steps.escopo.outputs.depois == 'tudo'
         run: npx playwright test --workers=2 --ignore-snapshots
+
+      # O próximo push deste branch lê daqui o que falhou e desde qual suíte inteira.
+      - name: Guardar as falhas
+        if: failure()
+        env:
+          BASE: ${{ steps.tudo.outcome == 'failure' && github.sha || steps.escopo.outputs.base }}
+        run: |
+          mkdir -p falhas
+          if [ -f test-results/.last-run.json ]; then
+            cp test-results/.last-run.json falhas/last-run.json
+            echo "$BASE" > falhas/base.txt
+          fi
+
+      - name: Enviar as falhas
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-falhas
+          path: falhas/
+          if-no-files-found: ignore
+          retention-days: 7
 
       - name: Upload report
         if: failure()
