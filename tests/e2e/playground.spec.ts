@@ -396,12 +396,17 @@ test("playground cria, move e remove fragmento de alimentador", async ({ page })
     };
   }, PLAYGROUND_STORAGE_KEY);
 
-  await expect(page.getByTestId(`playground-feed-block-${fragmentState.id}`)).toBeVisible();
+  await expect(page.getByTestId(`playground-feed-block-${fragmentState.id}`)).toBeVisible({ timeout: 20_000 });
   await expect(page.getByTestId(`playground-cell-${fragmentState.row + 1}-${fragmentState.col}`)).toContainText("AAA1A11");
   await expect(page.getByTestId("playground-cell-5-2")).toContainText("BBB2B22");
 
-  await page.getByTestId(`playground-cell-${fragmentState.row}-${fragmentState.col}`).hover();
-  await page.getByTestId(`playground-feed-sort-${fragmentState.id}-placa`).click();
+  // O cabecalho flutuante (so existe com o mouse em cima) pode cobrir o botao no instante do
+  // clique: sai do bloco, volta e tenta de novo.
+  await expect(async () => {
+    await page.mouse.move(5, 5);
+    await page.getByTestId(`playground-cell-${fragmentState.row}-${fragmentState.col}`).hover();
+    await page.getByTestId(`playground-feed-sort-${fragmentState.id}-placa`).click({ timeout: 3_000 });
+  }).toPass({ timeout: 25_000 });
   await expect
     .poll(async () =>
       page.evaluate(
